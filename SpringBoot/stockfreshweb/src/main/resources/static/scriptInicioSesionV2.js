@@ -114,13 +114,14 @@ function inicializarFigura() {
     ); 
 
     //Query
+    //Query
     document.querySelector('#form').addEventListener('submit', async function (e) {
         e.preventDefault(); 
         const idClean = id.value.trim();
         const passwordClean = password.value;
 
         try {
-            const respuesta = await fetch(API_BASE + '/api/locatarios/login', {
+            const respuesta = await fetch('/api/locatarios/login', {
                 method: 'POST',
                 credentials: "include",
                 headers: { 'Content-Type': 'application/json' },
@@ -130,25 +131,22 @@ function inicializarFigura() {
             if (respuesta.ok) {
                 reaccionar('ok', ['salta', 'feliz'], 1600); 
                 const locatario = await respuesta.json();
-                //alert('¡Bienvenido ' + locatario.nombre + '!');
                 setTimeout(() => {
                     localStorage.setItem('idLocatario', locatario.idLocatario);
-                    actualizarNav(true);     // marca sesión activa y oculta el botón de login
+                    actualizarNav(true);     
                     cargarDashBoard();
                 }, 500); 
-                //SeCIÓN INHABIL 
             
             } else if (respuesta.status === 401) {
                 reaccionar('error', ['sacudir', 'tiste'], 1200);
-                //alert('ID o contraseña incorrectos.');
             } else {
                 alert('Error del servidor (' + respuesta.status + ').');
             }
         } catch (error) {
             console.error(error);
             alert('No se pudo conectar con el servidor.');
-    }
-});
+        }
+    });
 
     const look = document.querySelector('#ver');
     look.addEventListener('click', () => {
