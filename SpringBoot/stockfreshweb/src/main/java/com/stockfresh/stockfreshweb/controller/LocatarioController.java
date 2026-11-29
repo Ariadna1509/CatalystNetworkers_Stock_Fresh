@@ -18,7 +18,7 @@ import java.util.Optional;
 
 
 @RestController
-@CrossOrigin(origins = "http://localhost:5500", allowCredentials = "true")
+@CrossOrigin(origins = {"http://localhost:5500", "https://stockandfresh-cbckd9fce3duamap.mexicocentral-01.azurewebsites.net"}, allowCredentials = "true")
 @RequestMapping("/api/locatarios")
 
 public class LocatarioController {
