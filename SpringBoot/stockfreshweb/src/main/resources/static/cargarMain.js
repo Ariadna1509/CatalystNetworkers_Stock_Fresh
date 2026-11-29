@@ -204,7 +204,7 @@ async function verPerfil() {
 async function verificarSesion() { 
     actualizarNav(false); // estado seguro mientras responde el backend
     try {
-        const r = await fetch(API_BASE + '/api/locatarios/me', { credentials: 'include' });
+        const r = await fetch('/api/locatarios/me', { credentials: 'include' });
         actualizarNav(r.ok);
     } catch (e) {
         actualizarNav(false);
