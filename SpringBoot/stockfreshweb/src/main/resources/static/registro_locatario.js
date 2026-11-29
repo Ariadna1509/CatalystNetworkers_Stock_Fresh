@@ -37,15 +37,9 @@ document.addEventListener('submit', async function (e) {
 
             if (respuesta.ok) {
                 alert('¡Registro exitoso en Stock & Fresh!');
-
-                
                 const idSaved = document.getElementById('idLocatario').value.trim();
-
                 window.idLocatarioActual = idSaved;
-
                 sessionStorage.setItem('idLocatarioActual', idSaved);
-                
-                
                 await cargarAgregarPerfil();
 
             } else {
