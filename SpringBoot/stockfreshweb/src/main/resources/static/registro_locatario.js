@@ -22,7 +22,7 @@ document.addEventListener('submit', async function (e) {
 
     if (formId === 'formPaso2') {
         try {
-            const respuesta = await fetch(API_BASE + '/api/locatarios/registro', {
+            const respuesta = await fetch('/api/locatarios/registro', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 credentials: "include",
