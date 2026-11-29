@@ -1,11 +1,15 @@
 document.addEventListener('submit', async function (e) {
     if (e.target.id !== 'ResgistroLocal') {
-        return; 
+        return;
     }
 
     e.preventDefault();
-    const idLocatarioSaved =    window.idLocatarioActual || 
-                                sessionStorage.getItem('idLocatarioActual');
+
+    const idLocatarioSaved =
+        window.idLocatarioActual ||
+        sessionStorage.getItem('idLocatarioActual') ||
+        localStorage.getItem('idLocatario');
+
     const inputNombre = document.getElementById("nombreLocal");
     const inputCorreo = document.getElementById("correoLoc");
     const inputNum = document.getElementById("numLoc");
@@ -14,7 +18,12 @@ document.addEventListener('submit', async function (e) {
         return;
     }
 
-    const data = { 
+    if (!idLocatarioSaved) {
+        alert('No se encontró el ID del locatario. Inicia sesión o regístrate de nuevo.');
+        return;
+    }
+
+    const data = {
         idLocatario: idLocatarioSaved.trim(),
         nombre: inputNombre.value.trim(),
         correoElectronico: inputCorreo.value.trim(),
@@ -22,18 +31,17 @@ document.addEventListener('submit', async function (e) {
     };
 
     try {
-        const answer = await fetch(API_BASE + '/api/locatarios/registroLocal', 
-        {
+        const answer = await fetch('/api/locatarios/registroLocal', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
             body: JSON.stringify(data)
         });
 
         if (answer.ok) {
             alert('¡Bienvenido, ' + data.nombre + '!');
             if (typeof cargarPerfil === 'function') {
-                console.log("Cargando perfil...")
-                //Despues de que nos registramos desaparecemos el boton login y cargamos el perfil (3s)
+                console.log("Cargando perfil...");
                 setTimeout(() => {
                     actualizarNav(true);
                     cargarPerfil();
