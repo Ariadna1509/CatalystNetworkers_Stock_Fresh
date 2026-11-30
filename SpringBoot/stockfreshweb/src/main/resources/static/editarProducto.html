@@ -1,0 +1,231 @@
+<div class="contenedor-inventario">
+    <h2 class="titulo-inventario">Editar Producto</h2>
+
+    <div class="contenedor-edicion">
+        <!-- PANEL IZQUIERDO: Catálogo y Buscador -->
+        <div class="panel-edicion panel-izquierdo">
+            <div class="panel-cabecera">
+                <h2 class="panel-titulo">Productos</h2>
+                <div class="busqueda-producto">
+                    <span>🔍</span>
+                    <input type="text" id="buscarProductoEditar" placeholder="Buscar...">
+                </div>
+            </div>
+
+            <div class="grid-productos" id="gridProductosEditar"></div>
+        </div>
+
+        <!-- PANEL DERECHO: Vista Previa en Vivo + Formulario de Edición -->
+        <div class="panel-edicion panel-derecho">
+            <div class="panel-cabecera">
+                <h2 class="panel-titulo">Vista Previa y Edición</h2>
+                <button type="button" class="btn-guardar-prod" id="btnGuardarEdicion" style="margin-top:0; padding: 10px 26px;">
+                    Guardar Cambios
+                </button>
+            </div>
+
+            <div class="contenido-detalle" style="padding-top: 10px;">
+                <!-- Tarjeta de Vista Previa en Vivo -->
+                <div class="tarjeta-previa">
+                    <h4 id="editarPrevNombre">---</h4>
+                    <p id="editarPrevPrecio">$0.00</p>
+                    <div class="icono-previa" id="editarPrevIcono">📦</div>
+                </div>
+
+                <!-- Formulario alineado a PRODUCTO -->
+                <form class="formulario-producto" id="formEditarProducto" onsubmit="return false;">
+                    <div class="form-grupo">
+                        <label for="editarNombre">Nombre</label>
+                        <input type="text" id="editarNombre" placeholder="Ej. Jitomate" required>
+                    </div>
+
+                    <div class="form-grupo">
+                        <label for="editarCategoria">Categoría</label>
+                        <select id="editarCategoria" required>
+                            <option value="">Selecciona una categoría</option>
+                        </select>
+                    </div>
+
+                    <div class="form-grupo">
+                        <label for="editarPrecio">Precio ($)</label>
+                        <input type="number" id="editarPrecio" step="0.01" min="0.01" placeholder="0.00" required>
+                    </div>
+
+                    <div class="form-grupo">
+                        <label for="editarStock">Cantidad en Stock</label>
+                        <input type="number" id="editarStock" step="0.01" min="0" placeholder="0.00" required>
+                    </div>
+
+                    <div class="form-grupo" style="grid-column: 1 / -1;">
+                        <label>Ícono del Producto</label>
+                        <div class="grid-iconos-seleccionar" id="editarGridIconos">
+                            <!-- Frutas -->
+                    <span data-icon="🍎">🍎</span>
+                    <span data-icon="🍐">🍐</span>
+                    <span data-icon="🍊">🍊</span>
+                    <span data-icon="🍋">🍋</span>
+                    <span data-icon="🍌">🍌</span>
+                    <span data-icon="🍉">🍉</span>
+                    <span data-icon="🍇">🍇</span>
+                    <span data-icon="🍓">🍓</span>
+                    <span data-icon="🫐">🫐</span>
+                    <span data-icon="🍒">🍒</span>
+                    <span data-icon="🍑">🍑</span>
+                    <span data-icon="🥭">🥭</span>
+                    <span data-icon="🍍">🍍</span>
+                    <span data-icon="🥥">🥥</span>
+                    <span data-icon="🥝">🥝</span>
+                    <span data-icon="🍈">🍈</span>
+
+                    <!-- Verduras y hortalizas -->
+                    <span data-icon="🥑">🥑</span>
+                    <span data-icon="🍆">🍆</span>
+                    <span data-icon="🥔">🥔</span>
+                    <span data-icon="🥕">🥕</span>
+                    <span data-icon="🌽">🌽</span>
+                    <span data-icon="🌶️">🌶️</span>
+                    <span data-icon="🫑">🫑</span>
+                    <span data-icon="🥒">🥒</span>
+                    <span data-icon="🥬">🥬</span>
+                    <span data-icon="🥦">🥦</span>
+                    <span data-icon="🧄">🧄</span>
+                    <span data-icon="🧅">🧅</span>
+                    <span data-icon="🍄">🍄</span>
+                    <span data-icon="🍅">🍅</span>
+                    <span data-icon="🫛">🫛</span>
+                    <span data-icon="🥜">🥜</span>
+
+                    <!-- Carnes, pescados y proteínas -->
+                    <span data-icon="🥩">🥩</span>
+                    <span data-icon="🍗">🍗</span>
+                    <span data-icon="🍖">🍖</span>
+                    <span data-icon="🥓">🥓</span>
+                    <span data-icon="🍔">🍔</span>
+                    <span data-icon="🌭">🌭</span>
+                    <span data-icon="🥚">🥚</span>
+                    <span data-icon="🐟">🐟</span>
+                    <span data-icon="🍤">🍤</span>
+                    <span data-icon="🦐">🦐</span>
+                    <span data-icon="🦀">🦀</span>
+                    <span data-icon="🦑">🦑</span>
+
+                    <!-- Lácteos -->
+                    <span data-icon="🥛">🥛</span>
+                    <span data-icon="🧀">🧀</span>
+                    <span data-icon="🧈">🧈</span>
+                    <span data-icon="🍦">🍦</span>
+                    <span data-icon="🍨">🍨</span>
+                    <span data-icon="🍮">🍮</span>
+                    <span data-icon="🥣">🥣</span>
+
+                    <!-- Panadería y cereales -->
+                    <span data-icon="🍞">🍞</span>
+                    <span data-icon="🥐">🥐</span>
+                    <span data-icon="🥖">🥖</span>
+                    <span data-icon="🥯">🥯</span>
+                    <span data-icon="🧇">🧇</span>
+                    <span data-icon="🥞">🥞</span>
+                    <span data-icon="🧁">🧁</span>
+                    <span data-icon="🍰">🍰</span>
+                    <span data-icon="🎂">🎂</span>
+                    <span data-icon="🍪">🍪</span>
+                    <span data-icon="🍩">🍩</span>
+                    <span data-icon="🥨">🥨</span>
+                    <span data-icon="🍫">🍫</span>
+
+                    <!-- Comida preparada y conservas -->
+                    <span data-icon="🍕">🍕</span>
+                    <span data-icon="🍝">🍝</span>
+                    <span data-icon="🍜">🍜</span>
+                    <span data-icon="🍚">🍚</span>
+                    <span data-icon="🍙">🍙</span>
+                    <span data-icon="🥫">🥫</span>
+                    <span data-icon="🍲">🍲</span>
+                    <span data-icon="🥗">🥗</span>
+                    <span data-icon="🍱">🍱</span>
+                    <span data-icon="🥪">🥪</span>
+                    <span data-icon="🌮">🌮</span>
+                    <span data-icon="🌯">🌯</span>
+
+                    <!-- Bebidas -->
+                    <span data-icon="💧">💧</span>
+                    <span data-icon="🧃">🧃</span>
+                    <span data-icon="🥤">🥤</span>
+                    <span data-icon="🧋">🧋</span>
+                    <span data-icon="☕">☕</span>
+                    <span data-icon="🍵">🍵</span>
+                    <span data-icon="🫖">🫖</span>
+                    <span data-icon="🧉">🧉</span>
+                    <span data-icon="🥛">🥛</span>
+                    <span data-icon="🧊">🧊</span>
+                    <span data-icon="🍶">🍶</span>
+
+                    <!-- Snacks y dulces -->
+                    <span data-icon="🍿">🍿</span>
+                    <span data-icon="🍬">🍬</span>
+                    <span data-icon="🍭">🍭</span>
+                    <span data-icon="🍡">🍡</span>
+                    <span data-icon="🍧">🍧</span>
+                    <span data-icon="🥜">🥜</span>
+                    <span data-icon="🍘">🍘</span>
+                    <span data-icon="🥠">🥠</span>
+
+                    <!-- Limpieza del hogar -->
+                    <span data-icon="🧴">🧴</span>
+                    <span data-icon="🧼">🧼</span>
+                    <span data-icon="🧽">🧽</span>
+                    <span data-icon="🧹">🧹</span>
+                    <span data-icon="🧺">🧺</span>
+                    <span data-icon="🪣">🪣</span>
+                    <span data-icon="🧻">🧻</span>
+                    <span data-icon="🪠">🪠</span>
+                    <span data-icon="🗑️">🗑️</span>
+                    <span data-icon="🧤">🧤</span>
+
+                    <!-- Higiene y cuidado personal -->
+                    <span data-icon="🪥">🪥</span>
+                    <span data-icon="🪒">🪒</span>
+                    <span data-icon="🧴">🧴</span>
+                    <span data-icon="🧻">🧻</span>
+                    <span data-icon="🧖">🧖</span>
+                    <span data-icon="🧷">🧷</span>
+                    <span data-icon="🪮">🪮</span>
+                    <span data-icon="💄">💄</span>
+                    <span data-icon="🧼">🧼</span>
+
+                    <!-- Hogar y cocina -->
+                    <span data-icon="🍽️">🍽️</span>
+                    <span data-icon="🥄">🥄</span>
+                    <span data-icon="🍴">🍴</span>
+                    <span data-icon="🥢">🥢</span>
+                    <span data-icon="🥣">🥣</span>
+                    <span data-icon="🫙">🫙</span>
+                    <span data-icon="🕯️">🕯️</span>
+                    <span data-icon="🪴">🪴</span>
+                    <span data-icon="🪑">🪑</span>
+                    <span data-icon="🧸">🧸</span>
+
+                    <!-- Mascotas -->
+                    <span data-icon="🐶">🐶</span>
+                    <span data-icon="🐱">🐱</span>
+                    <span data-icon="🐾">🐾</span>
+                    <span data-icon="🦴">🦴</span>
+                    <span data-icon="🐟">🐟</span>
+                    <span data-icon="🧶">🧶</span>
+
+                    <!-- Otros productos -->
+                    <span data-icon="💊">💊</span>
+                    <span data-icon="🩹">🩹</span>
+                    <span data-icon="🔋">🔋</span>
+                    <span data-icon="💡">💡</span>
+                    <span data-icon="✏️">✏️</span>
+                    <span data-icon="📒">📒</span>
+                    <span data-icon="🖊️">🖊️</span>
+                    <span data-icon="🎁">🎁</span>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

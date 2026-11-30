@@ -1,16 +1,18 @@
 /* =========================================================
-   Stock & Fresh - Caja 
+   Stock & Fresh - Caja (Estandarizado)
    ========================================================= */
 
-:root {
+:root { 
   --rosa-titulo: #c95d6a;
   --rosa-borde: #e3a3a8;
-  --rosa-input: #e8a5a5;
-  --beige-borde: #ebdcb8;
+  --rosa-input: #d65a70;
+  --amarillo-borde: #fdc745;
   --verde-btn: #c2e99a;
   --amarillo-btn: #edbb52;
   --rojo-btn: #d9534f;
   --texto-oscuro: #1a1a1a;
+  --sombra-card: 0 4px 12px rgba(201, 93, 106, 0.12);
+  --sombra-card-hover: 0 10px 22px rgba(201, 93, 106, 0.22);
 }
 
 /* ---------- BASE ---------- */
@@ -18,14 +20,13 @@
   position: relative;
   flex: 1;
   width: 100%;
-  min-height: 100vh;
   margin: 0;
-  background: transparent;   /* deja ver el fondo de frutas */
+  background: transparent;
   overflow-x: hidden;
 }
 
 /* ---------- TÍTULOS ---------- */
-.titulo-inventario,
+.caja-titulo,
 .section-title {
   font-family: "Times New Roman", Georgia, serif;
   font-size: clamp(2.2rem, 4vw, 3.2rem);
@@ -34,20 +35,20 @@
   text-align: center;
 }
 
-.titulo-inventario {
-  margin: 0 0 70px;
+.caja-titulo {
+  margin: 0 0 60px;
 }
 
 .section-title {
-  margin: 0 0 30px;
+  margin: 0 0 40px;
 }
 
 /* =========================================================
-   MAIN (CAJA.html)
+   MENÚ PRINCIPAL DE CAJA (Apertura / Cierre)
    ========================================================= */
 .caja-main-container {
   position: relative;
-  z-index: 1;                       /* por encima de las frutas */
+  z-index: 1;
   max-width: 1100px;
   margin: 0 auto;
   padding: 60px 20px 120px;
@@ -57,10 +58,10 @@
   grid-template-columns: repeat(2, minmax(0, 320px));
   justify-content: center;
   align-items: start;
-  gap: 22px;
+  gap: 32px;
 }
 
-/* El título ocupa toda la fila */
+.caja-main-container > .caja-titulo,
 .caja-main-container > .titulo-inventario,
 .caja-main-container > h1,
 .caja-main-container > h2 {
@@ -80,21 +81,22 @@
   background: #fff;
   border: 2px solid var(--rosa-borde);
   border-radius: 28px;
-  box-shadow: 0 4px 12px rgba(201, 93, 106, 0.12);
+  box-shadow: var(--sombra-card);
+  cursor: pointer;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .caja-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 10px 22px rgba(201, 93, 106, 0.22);
+  box-shadow: var(--sombra-card-hover);
 }
 
-.img-tarjeta {
-  width: 250px;
-  max-width: 100%;
-  height: 170px;
+.caja-img-tarjeta {
+  width: 55%;
+  max-width: 150px;
+  height: 150px;
   object-fit: contain;
-  margin-bottom: 20px;
+  margin-bottom: 10px;
 }
 
 /* ---------- BOTONES ---------- */
@@ -135,7 +137,7 @@
 
 .btn-aperturar,
 .btn-cierre-accion {
-  padding: 12px;
+  padding: 12px 24px;
   margin-top: 10px;
   font-size: 0.95rem;
   color: #fff;
@@ -174,16 +176,18 @@
 }
 
 /* =========================================================
-   FORMULARIOS (comunes a Apertura y Cierre)
+   FORMULARIOS (Apertura y Cierre de Caja)
    ========================================================= */
 .apertura-caja-wrapper,
 .cierre-caja-wrapper {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
   box-sizing: border-box;
-  padding: 10px 20px;
+  padding: 60px 20px 120px;
 }
 
 .apertura-card,
@@ -191,12 +195,11 @@
   display: flex;
   width: 100%;
   box-sizing: border-box;
-  margin-top: 70px;
   padding: 35px 40px;
   background: #fff;
-  border: 2px solid var(--beige-borde);
+  border: 2px solid var(--amarillo-borde);
   border-radius: 28px;
-  box-shadow: 0 4px 12px rgba(201, 93, 106, 0.12);
+  box-shadow: var(--sombra-card);
 }
 
 .apertura-card { max-width: 850px; gap: 35px; }
@@ -226,14 +229,14 @@
   background-color: var(--rosa-input);
 }
 
-.form-group {
+.caja-form-group {
   display: flex;
   flex-direction: column;
   gap: 6px;
   text-align: left;
 }
 
-.form-group label {
+.caja-form-group label {
   font-family: Arial, Helvetica, sans-serif;
   font-size: 13px;
   font-weight: bold;
@@ -245,21 +248,21 @@
   color: #333 !important;
 }
 
-.form-control {
+.caja-form-control {
   width: 100%;
   box-sizing: border-box;
   padding: 10px 14px;
   border: 1px solid var(--rosa-input);
   border-radius: 8px;
   outline: none;
-  background-color: #fffcfc;
+  background-color: #fff;
   font-family: Arial, Helvetica, sans-serif;
   font-size: 13px;
-  color: #444;
+  color: var(--rosa-input);
   transition: border-color 0.2s ease;
 }
 
-.form-control:focus {
+.caja-form-control:focus {
   border-color: var(--rosa-titulo);
 }
 
@@ -269,7 +272,7 @@
   align-items: center;
 }
 
-.input-icon-wrapper .form-control {
+.input-icon-wrapper .caja-form-control {
   padding-right: 40px;
 }
 
@@ -279,10 +282,11 @@
   pointer-events: none;
 }
 
-.select-control {
+.caja-select-control {
   appearance: none;
   -webkit-appearance: none;
-  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg viewBox='0 0 24 24' width='16' height='16' fill='%23c95d6a' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+  padding-right: 34px;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg viewBox='0 0 24 24' width='16' height='16' fill='%23d65a70' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
   background-repeat: no-repeat;
   background-position: right 12px center;
 }
@@ -296,7 +300,7 @@
   gap: 15px;
 }
 
-.form-group.half {
+.caja-form-group.half {
   flex: 1;
 }
 
@@ -304,6 +308,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  text-align: left;
 }
 
 .pagos-titulo {
@@ -318,8 +323,16 @@
   gap: 12px;
 }
 
-.pagos-inputs-grid .form-group {
+.pagos-inputs-grid .caja-form-group {
   flex: 1;
+}
+
+.caja-form-control[readonly],
+.caja-select-control:disabled {
+  background-color: #f9f3f4;
+  color: #6e474d;
+  cursor: not-allowed;
+  opacity: 1;
 }
 
 /* =========================================================
@@ -348,13 +361,8 @@
 }
 
 @media (max-width: 520px) {
-
   .cierre-row-selects,
   .pagos-inputs-grid {
     flex-direction: column;
-  }
-
-  .fruta {
-    opacity: 0.5;               
   }
 }

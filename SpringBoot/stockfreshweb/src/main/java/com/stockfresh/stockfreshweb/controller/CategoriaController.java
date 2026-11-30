@@ -1,26 +1,23 @@
 package com.stockfresh.stockfreshweb.controller;
 
+import java.util.List;
+import org.springframework.web.bind.annotation.*;
 import com.stockfresh.stockfreshweb.model.Categoria;
 import com.stockfresh.stockfreshweb.repository.CategoriaRepository;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
-@RestController
+@RestController 
+@CrossOrigin(origins = {"http://localhost:5500", "http://127.0.0.1:5500"}, allowCredentials = "true")
 @RequestMapping("/api/categorias")
 public class CategoriaController {
- 
-    @Autowired
-    private CategoriaRepository categoriaRepository;
+
+    private final CategoriaRepository categoriaRepository;
+
+    public CategoriaController(CategoriaRepository categoriaRepository) {
+        this.categoriaRepository = categoriaRepository;
+    }
 
     @GetMapping
-    public List<Categoria> obtenerTodas() {
+    public List<Categoria> listar() {
         return categoriaRepository.findAll();
-    }
-
-    @PostMapping
-    public Categoria guardar(@RequestBody Categoria categoria) {
-        return categoriaRepository.save(categoria);
-    }
+    } 
 }

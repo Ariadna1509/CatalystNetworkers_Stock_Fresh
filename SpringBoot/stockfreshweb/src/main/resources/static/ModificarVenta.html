@@ -1,0 +1,76 @@
+<div class="registrar-venta-wrapper">
+    <h2 class="ventas-titulo">Modificar Venta</h2>
+    
+    <div class="ventas-main-container">
+        <div class="productos-card">
+            <div class="productos-header">
+                <span class="productos-label">Productos</span>
+                <div class="search-box">
+                    <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#b84a4a" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="text" id="buscarProdEditarVenta" placeholder="Buscar..." class="search-input">
+                </div>
+            </div>
+
+            <div class="productos-grid-container">
+                <div class="productos-grid" id="gridProductosEditarVenta"></div>
+            </div>
+        </div>
+
+        <div class="checkout-card">
+            <div class="checkout-left-col">
+                <div class="vta-form-group">
+                    <label>Subtotal</label>
+                    <input type="text" id="editVentaSubtotal" class="vta-form-control" value="$ 0.00" readonly>
+                </div>
+                
+                <label class="checkbox-group" for="editVentaImpuestos">
+                    <input type="checkbox" id="editVentaImpuestos">
+                    <span>Impuestos (IVA 16%)</span>
+                </label>
+
+                <div class="vta-form-group">
+                    <label>Total</label>
+                    <input type="text" id="editVentaTotal" class="vta-form-control" value="$ 0.00" readonly>
+                </div>
+
+                <div class="vta-form-group">
+                    <label>Dinero recibido ($)</label>
+                    <input type="number" id="editVentaRecibido" class="vta-form-control" step="0.01" min="0" placeholder="0.00">
+                </div>
+
+                <div class="vta-form-group">
+                    <label>Cambio</label>
+                    <input type="text" id="editVentaCambio" class="vta-form-control" value="$ 0.00" readonly>
+                </div>
+            </div>
+
+            <div class="checkout-divider"></div>
+
+            <div class="checkout-right-col">
+                <div class="payment-methods">
+                    <span class="payment-title">Método de Pago</span>
+                    <label class="radio-label"><input type="radio" name="pagoEditVenta" value="1"> Efectivo</label>
+                    <label class="radio-label"><input type="radio" name="pagoEditVenta" value="2"> Tarjeta</label>
+                    <label class="radio-label"><input type="radio" name="pagoEditVenta" value="3"> Transferencia</label>
+                </div>
+
+                <div class="vta-form-group">
+                    <label>Cliente</label>
+                    <input type="text" id="editVentaCliente" class="vta-form-control" readonly>
+                </div>
+
+                <div class="vta-form-group">
+                    <label>No. de Venta</label>
+                    <input type="text" id="editVentaFolio" class="vta-form-control" readonly>
+                </div>
+
+                <div class="vta-form-group">
+                    <label>Caja / Turno</label>
+                    <input type="text" id="editVentaCajaTurno" class="vta-form-control" readonly>
+                </div>
+
+                <button type="button" class="btn-realizar-cambio" id="btnGuardarCambioVenta">Guardar cambios</button>
+            </div>
+        </div>
+    </div>
+</div>

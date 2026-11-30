@@ -1,0 +1,79 @@
+<div class="cierre-caja-wrapper">
+    <h2 class="section-title">Cierre de Caja</h2>
+
+    <div class="cierre-card">
+        <!-- Columna Izquierda -->
+        <div class="cierre-col-left">
+            <div class="caja-form-group">
+                <label for="cierreEmpleado">Empleado / Encargado</label>
+                <select id="cierreEmpleado" class="caja-form-control caja-select-control" disabled>
+                    <option value="">Cargando encargado...</option>
+                </select>
+            </div>
+
+            <div class="cierre-row-selects">
+                <div class="caja-form-group half">
+                    <label for="cierreCaja">No. Caja</label>
+                    <select id="cierreCaja" class="caja-form-control caja-select-control" disabled>
+                        <option value="">---</option>
+                    </select>
+                </div>
+
+                <div class="caja-form-group half">
+                    <label for="cierreTurno">Turno</label>
+                    <select id="cierreTurno" class="caja-form-control caja-select-control" disabled>
+                        <option value="">---</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="caja-form-group">
+                <label for="cierreFecha">Fecha</label>
+                <div class="input-icon-wrapper">
+                    <input type="date" id="cierreFecha" class="caja-form-control" readonly>
+                </div>
+            </div>
+
+            <div class="caja-form-group">
+                <label for="cierreHora">Hora de Cierre</label>
+                <div class="input-icon-wrapper">
+                    <input type="time" id="cierreHora" class="caja-form-control" readonly>
+                </div>
+            </div>
+        </div>
+
+        <div class="cierre-divider-vertical"></div>
+
+        <!-- Columna Derecha -->
+        <div class="cierre-col-right">
+            <div class="caja-form-group">
+                <label for="cierreNumTransacciones">No. Transacciones</label>
+                <input type="number" id="cierreNumTransacciones" class="caja-form-control" min="0" value="0" readonly>
+            </div>
+
+            <div class="pagos-seccion">
+                <span class="pagos-titulo">Totales del Turno ($)</span>
+                <div class="pagos-inputs-grid">
+                    <div class="caja-form-group">
+                        <label for="cierreEfectivo" class="sub-label">Efectivo</label>
+                        <input type="number" id="cierreEfectivo" class="caja-form-control" step="0.01" min="0" value="0.00" readonly>
+                    </div>
+
+                    <div class="caja-form-group">
+                        <label for="cierreTransferencia" class="sub-label">Transferencia</label>
+                        <input type="number" id="cierreTransferencia" class="caja-form-control" step="0.01" min="0" value="0.00" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cierre-divider-horizontal"></div>
+
+            <div class="caja-form-group">
+                <label for="cierreFondoFinal">Fondo Final en Caja ($)</label>
+                <input type="number" id="cierreFondoFinal" class="caja-form-control" step="0.01" min="0" value="0.00" required>
+            </div>
+
+            <button type="button" class="btn-cierre-accion" id="btnCerrarCaja">Cerrar Caja</button>
+        </div>
+    </div>
+</div>

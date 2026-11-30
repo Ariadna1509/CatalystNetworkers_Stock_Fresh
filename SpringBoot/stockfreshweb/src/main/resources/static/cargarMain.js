@@ -4,7 +4,7 @@ const RUTAS_NAV = {
     cajaInfo: 'Caja.html',
     gestionInfo: 'gestioninventario.html',
     historialInfo: 'historial.html',
-    reportesInfo: 'reportesyg.html' 
+    reportesInfo: 'reportesyg.html'  
 };
 const ACCIONES = {
     login: cargarLogin,
@@ -229,7 +229,7 @@ document.addEventListener('DOMContentLoaded', verificarSesion);
 
 //=======================================
 //         FUNCIONA NO TOCAR!!
-//=======================================
+//======================================= 
 
 //=======================================
 //   FUNCIoNES DE CaDA SeCCIÓN DEl NAv
@@ -253,6 +253,93 @@ async function cargarRegistrarVenta() {
     try{
         await cargarVista('RegistrarVenta.html');
     }catch (error){
+        console.error('Error', error);
+    }
+}
+
+async function cargarEliminarProducto() {
+    try{
+        await cargarVista('eliminarProducto.html');
+    } catch (error){
+        console.error('Error', error);
+    }
+}
+async function cargarVerProductos() {
+    try{
+        await cargarVista('consultarProducto.html');
+    } catch (error){
+        console.error('Error', error);
+    }
+}
+async function cargarModificarProducto() {
+    try{
+        await cargarVista('editarProducto.html');
+    }catch (error){
+        console.error('Error', error);
+    }
+}
+async function caragarNotifiacionesStock() {
+    try{
+        await cargarVista('alertaProducto.html');
+    } catch (error){
+        console.error('Error', error);
+    }
+}
+async function cargarAperturaCaja() { 
+    try{
+        await cargarVista('cajaApertura.html');
+    }catch (error){
+        console.error('Error', error);
+    }
+}
+async function cargarCierreCaja() {
+    try{
+        await cargarVista('cajacierre.html');
+    }catch (error) {
+        console.error('Error', error);
+    } 
+}
+
+async function cargarRegistroVenta() {
+    try{
+        await cargarVista('RegistrarVenta.html');
+    }catch(error){
+        console.error('Error', error);
+    }
+}
+async function cargarVerVenta() {
+    try{
+        await cargarVista('VerVenta.html');
+    }catch(error){
+        console.error('Error', error);
+    }
+}
+async function cargarVerModificarVenta() {
+    try{
+        await cargarVista('VerModificarVenta.html');
+    }catch(error){
+        console.error('Error', error);
+    }
+}
+async function cargarModificarVenta() {
+    try{
+        await cargarVista('ModificarVenta.html');
+    }catch(error){
+        console.error('Error', error);
+    }
+}
+async function cargarEliminarVenta() {
+    try{
+        await cargarVista('EliminarVenta.html');
+    }catch(error){
+        console.error('Error', error);
+    }
+}
+
+async function cargarVerModificarVenta() {
+    try{
+        await cargarVista('VerModificarVenta.html');
+    }catch(erro){
         console.error('Error', error);
     }
 }

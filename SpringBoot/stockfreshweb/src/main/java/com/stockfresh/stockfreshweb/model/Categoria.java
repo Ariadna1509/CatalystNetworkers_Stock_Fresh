@@ -9,7 +9,7 @@ public class Categoria {
     @Id 
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "idCategoria")
-    private long idCategoria;
+    private Long idCategoria;
  
     @Column(name = "nombre", nullable = false, length = 100)
     private String nombre;
@@ -17,7 +17,6 @@ public class Categoria {
     @Column(name = "descripcion", length = 255)
     private String descripcion;
 
-    // Constructores JPA
     public Categoria() {}
 
     public Categoria(String nombre, String descripcion) {
@@ -25,9 +24,8 @@ public class Categoria {
         this.descripcion = descripcion;
     }
 
-    // Getters y Setters
-    public long getIdCategoria() { return idCategoria; }
-    public void setIdCategoria(long idCategoria) { this.idCategoria = idCategoria; }
+    public Long getIdCategoria() { return idCategoria; }
+    public void setIdCategoria(Long idCategoria) { this.idCategoria = idCategoria; }
 
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }

@@ -1,9 +1,7 @@
-
 /* ==========================================================
-   PERFIL — arreglos de scroll, encimado con el menú e inputs
+   Stock & Fresh — PERFIL 
    ========================================================== */
 
-/* 1) El contenido ya no se centra con alto fijo*/
 .principal:has(.perfil-wrapper) {
     display: block;
     height: auto;
@@ -11,147 +9,35 @@
     max-height: none;
     overflow: visible;
     padding-top: 0;
-    padding-bottom: 0; 
+    padding-bottom: 0;
 }
 
 .perfil-wrapper {
-    margin-left: auto;
-    margin-right: auto;
-    padding: 32px clamp(12px, 4vw, 32px) 56px;   /* aire arriba y abajo */
-    box-sizing: border-box;
-    transform: none;
-}
-
-/* 2) La página hace scroll y el footer va al final, sin tapar nada */
-/*
-===================================
-            Scroll Bar 
-===================================
-*/
-/*
-html:has(.perfil-wrapper),
-body:has(.perfil-wrapper) { 
-    height: auto;
-    min-height: 100%;
-    overflow-y: auto;
-    overflow-x: hidden;
-}
-*/
-html {
-    min-height: 100%;
-}
-
-/*
-body:has(.perfil-wrapper) .site-footer {
-    position: relative;
-    bottom: auto;
-    left: auto;
-    right: auto;
     width: 100%;
-    margin-top: 0;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 36px clamp(16px, 4vw, 32px) 70px;
+    box-sizing: border-box;
 }
-*/
-body {
-    background-color: #ffffff;
-    color: #333;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    overflow-x: hidden;
-}
-.perfil-wrapper:has(> .dash){
-    display: block;
-    align-items: flex-start;
-    justify-content: flex-start;
-    padding-top: 0;
-    padding-bottom: 0;
-}
-.dash{
-    flex: 0 0 auto;
-    align-self: flex-start;
-    transform: none;
-    padding-bottom: 48px;
-}
-/* 3) Imagen decorativa rota */
-img[alt="Aguacate"] {
+
+/* Evita que imágenes decorativas viejas rompan solo dentro de perfil */
+.perfil-wrapper img[alt="Aguacate"] {
     display: none;
 }
 
-/* 4) Datos de la izquierda (Nombre e ID de Locatario):
-      etiqueta arriba, campo debajo, con el mismo estilo que los de la derecha */
-.perfil-wrapper .profile-info-text p {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    margin: 0 0 14px;
-}
-
-.perfil-wrapper .profile-info-text strong {
-    font-size: .9rem;
-    color: #3a3a3a;
-}
-
-.perfil-wrapper .profile-info-text input {
-    flex: none;
-    width: 100%;
-    min-width: 0;
-    box-sizing: border-box;
-    padding: 11px 14px;
-    font-family: inherit;
-    font-size: .95rem;
-    color: #2b2b2b;
-    background: #fafbf5;
-    border: 2px solid #e3e8d5;
-    border-radius: 12px;
-    outline: none;
-}
-
-/* campos de solo lectura (ID, nombre) se ven más apagados */
-.perfil-wrapper .profile-info-text input[readonly],
-.perfil-wrapper .profile-info-text input:disabled {
-    background: #f1f4e6;
-    color: #5a5f4d;
-    cursor: default;
-}
-
-.perfil-wrapper input:focus {
-    border-color: #6a9b34;
-    box-shadow: 0 0 0 4px rgba(151, 192, 83, .25);
-}
-
-/* 6) Botones: si no caben en una fila, bajan en vez de desbordarse */
-.perfil-wrapper .card-actions {
-    flex-wrap: wrap;
-    justify-content: space-between;
-}
-
-.perfil-wrapper .left-buttons,
-.perfil-wrapper .right-buttons {
-    flex-wrap: wrap;
-}
-
-/* ==========================================================
-   PERFIL — tarjetas "Tu Perfil" y "Local" en la misma fila
-   ========================================================== */
-
-/* Pantallas anchas: una fila con dos columnas */
-@media (min-width: 1000px) {
-    .perfil-wrapper {
-        width: 100%;
-        max-width: 1240px;          /* más ancho para que quepan las dos */
-    }
-
+/* ---------- GRID DE DOS COLUMNAS SIMÉTRICAS ---------- */
+@media (min-width: 980px) {
     .perfil-wrapper #cardCore {
         display: grid;
-        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-        gap: 28px;
-        align-items: start;         /* cada tarjeta con su propio alto */
+        grid-template-columns: 1.35fr 1fr;
+        gap: 32px;
+        align-items: stretch; /* Misma altura en ambas tarjetas */
         width: 100%;
-        max-width: none;
     }
 
-    .perfil-wrapper #cardCore > * {
+    .perfil-wrapper #cardCore > .perfil-section {
+        display: flex;
+        flex-direction: column;
         width: 100%;
         max-width: none;
         min-width: 0;
@@ -159,39 +45,254 @@ img[alt="Aguacate"] {
     }
 }
 
-/* Pantallas medianas y chicas: una debajo de otra */
-@media (max-width: 999px) {
+@media (max-width: 979px) {
     .perfil-wrapper #cardCore {
         display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: 24px;
-        max-width: 640px;
+        grid-template-columns: 1fr;
+        gap: 28px;
+        max-width: 620px;
         margin: 0 auto;
     }
 }
 
-.profile-right{
-    -align: center;
+/* ---------- TÍTULOS DE SECCIÓN ---------- */
+.perfil-wrapper .section-title {
+    margin: 0 0 14px;
+    font-family: "Times New Roman", Georgia, serif;
+    font-size: clamp(1.7rem, 2.8vw, 2.2rem);
+    font-weight: 700;
+    color: #c95d6a;
+    text-align: center;
 }
 
-/* Firefox */
-html {
-    scrollbar-width: thin;
-    scrollbar-color: #97c053 #eef5df;
+/* ---------- TARJETAS CONTENEDORAS ---------- */
+.perfil-wrapper .card {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 28px 30px;
+    background: #ffffff;
+    border: 2px solid #fdc745;
+    border-radius: 26px;
+    box-shadow: 0 6px 18px rgba(201, 93, 106, 0.10);
+    box-sizing: border-box;
 }
 
-/* Chrome, Edge, Safari */
-html::-webkit-scrollbar {
-    width: 12px;
+.perfil-wrapper .card-content {
+    display: flex;
+    align-items: flex-start;
+    gap: 28px;
 }
-html::-webkit-scrollbar-track {
-    background: #eef5df;
+
+/* ---------- COLUMNA IZQUIERDA (AVATAR + DATOS FIJOS) ---------- */
+.perfil-wrapper .profile-left {
+    flex: 0 0 38%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
 }
-html::-webkit-scrollbar-thumb {
-    background: #97c053;
+
+.perfil-wrapper .avatar-container {
+    width: 104px;
+    height: 104px;
+    margin-bottom: 18px;
+}
+
+.perfil-wrapper .avatar-placeholder {
+    width: 100%;
+    height: 100%;
+    border: 3px solid #c95d6a;
+    border-radius: 50%;
+    background: linear-gradient(145deg, #fff9fa, #fcecef);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    box-shadow: 0 4px 10px rgba(201, 93, 106, 0.15);
+    transition: transform 0.2s ease;
+}
+
+.perfil-wrapper .avatar-placeholder:hover {
+    transform: scale(1.03);
+}
+
+.perfil-wrapper .profile-info-text {
+    width: 100%;
+    text-align: left;
+}
+
+.perfil-wrapper .profile-info-text p {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0 0 14px;
+}
+
+.perfil-wrapper .profile-info-text strong {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #333;
+}
+
+/* ---------- COLUMNA DERECHA (CAMPOS EDITABLES) ---------- */
+.perfil-wrapper .profile-right {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: left;
+}
+
+.perfil-wrapper .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin: 0;
+}
+
+.perfil-wrapper .form-group label {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #333;
+}
+
+/* ---------- INPUTS UNIFICADOS EN AMBAS COLUMNAS ---------- */
+.perfil-wrapper .profile-info-text input,
+.perfil-wrapper .form-control {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: #222;
+    background-color: #ffffff;
+    border: 1.5px solid #e3a3a8;
     border-radius: 10px;
-    border: 2px solid #eef5df;
+    outline: none;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
-html::-webkit-scrollbar-thumb:hover {
-    background: #5f8f2f;
+
+.perfil-wrapper .profile-info-text input:focus,
+.perfil-wrapper .form-control:focus {
+    border-color: #d65a70;
+    box-shadow: 0 0 0 3px rgba(214, 90, 112, 0.15);
+}
+
+/* Campos bloqueados / solo lectura */
+.perfil-wrapper .profile-info-text input[readonly],
+.perfil-wrapper .profile-info-text input:disabled,
+.perfil-wrapper .form-control[readonly],
+.perfil-wrapper .form-control:disabled {
+    background-color: #f9f4f5;
+    border-color: #ead3d6;
+    color: #6b5357;
+    cursor: default;
+}
+
+/* ---------- BARRA DE BOTONES INFERIOR ---------- */
+.perfil-wrapper .card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1.5px dashed #f0d4d8;
+}
+
+.perfil-wrapper .left-buttons,
+.perfil-wrapper .right-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.perfil-wrapper .btn,
+.perfil-wrapper .btn-agregar-local {
+    padding: 10px 22px;
+    border: none;
+    border-radius: 999px;
+    background-color: #d65a70;
+    color: #ffffff;
+    font-size: 13.5px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(214, 90, 112, 0.22);
+    transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.perfil-wrapper .btn:hover,
+.perfil-wrapper .btn-agregar-local:hover {
+    background-color: #c04c60;
+}
+
+.perfil-wrapper .btn:active,
+.perfil-wrapper .btn-agregar-local:active {
+    transform: scale(0.97);
+}
+
+.perfil-wrapper .btn-danger {
+    background-color: #b84a4a;
+}
+
+.perfil-wrapper .btn-icon {
+    padding: 8px 12px;
+    background: #fff9fa;
+    border: 1.5px solid #e3a3a8;
+    border-radius: 10px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease;
+}
+
+.perfil-wrapper .btn-icon:hover {
+    background-color: #fce8ec;
+}
+
+/* ---------- TARJETA DE LOCAL (VACÍA O CON DATOS) ---------- */
+.perfil-wrapper .card-local-empty {
+    justify-content: center;
+    align-items: center;
+    min-height: 290px;
+}
+
+.perfil-wrapper .local-empty-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    max-width: 300px;
+    text-align: center;
+}
+
+.perfil-wrapper .local-msg {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 500;
+    line-height: 1.55;
+    color: #333;
+}
+
+/* ---------- RESPONSIVE MÓVIL ---------- */
+@media (max-width: 640px) {
+    .perfil-wrapper .card {
+        padding: 20px 18px;
+    }
+
+    .perfil-wrapper .card-content {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 18px;
+    }
+
+    .perfil-wrapper .profile-left,
+    .perfil-wrapper .profile-right {
+        flex: none;
+        width: 100%;
+    }
 }

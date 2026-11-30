@@ -19,16 +19,11 @@
             `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`; //Modificamos el CSS (por defaoult las pupilas ya estan centradas: transform: translate(-50%, -50%);)
             //solo cambiamos los valores de x & y 
     }); */
+
 let figureAbort = null;
-function oculatarElementos(){
-    buttonLogin.style.display = "none";
-    buttonHome.onclick = function() { 
-        cargarDashBoard();
-    }
-}
 
 function inicializarFigura() {
-    const figuras = document.querySelectorAll('.figure_1');   
+    const figuras = document.querySelectorAll('.figure_1');
     if (!figuras.length) return;
 
     if (figureAbort) figureAbort.abort();
@@ -46,8 +41,8 @@ function inicializarFigura() {
     }
 
     function focuss() {
-        if (estado.flash === 'error') return { fijo: [0, 0.9] };    
-        if (estado.flash === 'ok') return { fijo: [0, -0.8] };      
+        if (estado.flash === 'error') return { fijo: [0, 0.9] };
+        if (estado.flash === 'ok') return { fijo: [0, -0.8] };
         if (estado.foco === 'password') return { fijo: [-1, -0.3] };
         if (estado.foco === 'id') {
             const r = id.getBoundingClientRect();
@@ -106,60 +101,103 @@ function inicializarFigura() {
         mouse = { x: e.clientX, y: e.clientY };
         actualizar();
     }, { signal });
-    id.addEventListener('focus', () => { estado.foco = 'id'; actualizar(); });
-    id.addEventListener('input', actualizar);
-    password.addEventListener('focus', () => { estado.foco = 'password'; actualizar(); });
-    [id, password].forEach((i) =>
-        i.addEventListener('blur', () => { estado.foco = null; actualizar(); })
-    ); 
 
-    //Query
-    document.querySelector('#form').addEventListener('submit', async function (e) {
-        e.preventDefault(); 
-        const idClean = id.value.trim();
-        const passwordClean = password.value;
-
-        try {
-            const respuesta = await fetch(API_BASE + '/api/locatarios/login', {
-                method: 'POST',
-                credentials: "include",
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ idLocatario: idClean, contrasena: passwordClean })
-            });
-            
-            if (respuesta.ok) {
-                reaccionar('ok', ['salta', 'feliz'], 1600); 
-                const locatario = await respuesta.json();
-                //alert('¡Bienvenido ' + locatario.nombre + '!');
-                setTimeout(() => {
-                    localStorage.setItem('idLocatario', locatario.idLocatario);
-                    actualizarNav(true);     // marca sesión activa y oculta el botón de login
-                    cargarDashBoard();
-                }, 500); 
-                //SeCIÓN INHABIL 
-            
-            } else if (respuesta.status === 401) {
-                reaccionar('error', ['sacudir', 'tiste'], 1200);
-                //alert('ID o contraseña incorrectos.');
-            } else {
-                alert('Error del servidor (' + respuesta.status + ').');
-            }
-        } catch (error) {
-            console.error(error);
-            alert('No se pudo conectar con el servidor.');
+    if (id) {
+        id.addEventListener('focus', () => { estado.foco = 'id'; actualizar(); });
+        id.addEventListener('input', actualizar);
+        id.addEventListener('blur', () => { estado.foco = null; actualizar(); });
     }
-});
 
-    const look = document.querySelector('#ver');
-    look.addEventListener('click', () => {
-        const visible = password.type === 'text';
-        password.type = visible ? 'password' : 'text';
-        look.textContent = visible ? 'Ver' : 'Ocultar';
-        figuras.forEach((f) => f.classList.toggle('timido', !visible));
+    if (password) {
+        password.addEventListener('focus', () => { estado.foco = 'password'; actualizar(); });
+        password.addEventListener('blur', () => { estado.foco = null; actualizar(); });
+    }
+
+    const radiosRol = document.querySelectorAll('input[name="rolLogin"]');
+    radiosRol.forEach((radio) => {
+        radio.addEventListener('change', (e) => {
+            if (id) {
+                id.placeholder = e.target.value === 'empleado'
+                    ? 'Usuario de Caja (ej. caja_local_1)'
+                    : 'ID de Locatario';
+                id.value = '';
+            }
+            if (password) password.value = '';
+            actualizar();
+        });
     });
 
+    const form = document.querySelector('#form');
+    if (form) {
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const API = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : 'http://localhost:8080';
+            const idClean = id.value.trim();
+            const passwordClean = password.value;
+            const radioSeleccionado = document.querySelector('input[name="rolLogin"]:checked');
+            const rolSeleccionado = radioSeleccionado ? radioSeleccionado.value : 'locatario';
+
+            const esEmpleado = (rolSeleccionado === 'empleado');
+            const urlEndpoint = API + (esEmpleado ? '/api/cajas/login-caja' : '/api/locatarios/login');
+            const payload = esEmpleado
+                ? { usuario: idClean, contrasena: passwordClean }
+                : { idLocatario: idClean, contrasena: passwordClean };
+
+            try {
+                const respuesta = await fetch(urlEndpoint, {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (respuesta.ok) {
+                    reaccionar('ok', ['salta', 'feliz'], 1600);
+                    const data = await respuesta.json();
+
+                    if (esEmpleado) {
+                        // Se conecta de inmediato (sin esperar) para no perder la aprobación
+                        form.style.display = 'none';
+                        const waitingCard = document.querySelector('#waiting-caja-card');
+                        if (waitingCard) waitingCard.style.display = 'block';
+                        conectarWebSocketCaja(data.idCajaCobro);
+                    } else {
+                        setTimeout(() => {
+                            localStorage.setItem('idLocatario', data.idLocatario);
+                            // Conectar el WebSocket del locatario justo después del login
+                            if (typeof iniciarEscuchaLocatario === 'function') {
+                                iniciarEscuchaLocatario(data.idLocatario);
+                            }
+                            if (typeof actualizarNav === 'function') actualizarNav(true);
+                            if (typeof cargarDashBoard === 'function') cargarDashBoard();
+                        }, 500);
+                    }
+                } else if (respuesta.status === 401) {
+                    reaccionar('error', ['sacudir', 'tiste'], 1200);
+                } else if (respuesta.status === 429) {
+                    alert(await respuesta.text());
+                } else {
+                    alert('Error del servidor (' + respuesta.status + ').');
+                }
+            } catch (error) {
+                console.error(error);
+                alert('No se pudo conectar con el servidor.');
+            }
+        });
+    }
+
+    const look = document.querySelector('#ver');
+    if (look && password) {
+        look.addEventListener('click', () => {
+            const visible = password.type === 'text';
+            password.type = visible ? 'password' : 'text';
+            look.textContent = visible ? 'Ver' : 'Ocultar';
+            figuras.forEach((f) => f.classList.toggle('timido', !visible));
+        });
+    }
+
     (function parpadear() {
-        if (!document.body.contains(figuras[0])) return;  
+        if (!document.body.contains(figuras[0])) return;
         setTimeout(() => {
             const f = figuras[Math.floor(Math.random() * figuras.length)];
             f.classList.add('parpadea');
@@ -169,6 +207,82 @@ function inicializarFigura() {
     })();
 
     actualizar();
+}
+
+// ---------------------------------------------------------------------
+// WebSocket de la terminal de caja: espera la autorización del locatario
+// ---------------------------------------------------------------------
+let stompCaja = null;
+let timerReconexionCaja = null;
+
+function desconectarWebSocketCaja() {
+    clearTimeout(timerReconexionCaja);
+    try {
+        if (stompCaja && stompCaja.connected) stompCaja.disconnect();
+    } catch (e) { /* ignorar */ }
+    stompCaja = null;
+}
+
+function conectarWebSocketCaja(idCaja) {
+    const API = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : 'http://localhost:8080';
+    desconectarWebSocketCaja();
+
+    let resuelto = false;
+
+    function alAprobar() {
+        if (resuelto) return;
+        resuelto = true;
+        desconectarWebSocketCaja();
+        alert('¡Caja autorizada por el locatario!');
+        if (typeof actualizarNav === 'function') actualizarNav(true);
+        if (typeof cargarAperturaCaja === 'function') {
+            cargarAperturaCaja();
+        } else {
+            window.location.reload();
+        }
+    }
+
+    function alRechazar() {
+        if (resuelto) return;
+        resuelto = true;
+        desconectarWebSocketCaja();
+        alert('El locatario rechazó la solicitud de la caja.');
+        const form = document.querySelector('#form');
+        const waitingCard = document.querySelector('#waiting-caja-card');
+        if (waitingCard) waitingCard.style.display = 'none';
+        if (form) form.style.display = '';
+    }
+
+    // El estado en BD es la fuente de verdad: cubre los mensajes que llegaron antes de suscribirse
+    async function consultarEstado() {
+        try {
+            const r = await fetch(`${API}/api/cajas/estado/${idCaja}`, { credentials: 'include' });
+            if (!r.ok) return;
+            const data = await r.json();
+            if (data.estado === 'CONECTADA') alAprobar();
+            else if (data.estado === 'DESCONECTADA') alRechazar();
+        } catch (e) {
+            console.error('Error consultando estado de la caja:', e);
+        }
+    }
+
+    const socket = new SockJS(API + '/ws-endpoint');
+    const cliente = Stomp.over(socket);
+    cliente.debug = null;
+    stompCaja = cliente;
+
+    cliente.connect({}, function () {
+        cliente.subscribe('/topic/caja/' + idCaja + '/estado', function (response) {
+            if (response.body === 'APROBADA') alAprobar();
+            else if (response.body === 'RECHAZADA') alRechazar();
+        });
+        consultarEstado();
+    }, function () {
+        // Conexión caída: reintentar mientras siga esperando
+        if (!resuelto) {
+            timerReconexionCaja = setTimeout(() => conectarWebSocketCaja(idCaja), 3000);
+        }
+    });
 }
 
 document.addEventListener('DOMContentLoaded', inicializarFigura);

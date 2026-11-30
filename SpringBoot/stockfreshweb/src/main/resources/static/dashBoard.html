@@ -7,8 +7,8 @@
       <p>Resumen del día de tu negocio: ventas, créditos e inventario en un solo lugar.</p>
     </div>
     <div class="dash-welcome-buttons">
-      <button class="dash-btn" onclick="cargarRegistrarVenta()">+ Nueva venta</button>
-      <button class="dash-btn" onclick="cargarRegistrarProducto()">+ Nuevo producto</button>
+      <button type="button" class="dash-btn" onclick="cargarRegistrarVenta()">+ Nueva venta</button>
+      <button type="button" class="dash-btn" onclick="cargarRegistrarProducto()">+ Nuevo producto</button>
     </div>
   </section>
 
@@ -17,17 +17,17 @@
     <article class="dash-kpi dash-yellow">
       <span class="dash-kpi-label">Ventas de hoy</span>
       <strong class="dash-kpi-value" id="kpiVentas">$ 0.00</strong>
-      <span class="dash-kpi-note">+0% vs. ---</span>
+      <span class="dash-kpi-note" id="kpiVentasNota">Hoy</span>
     </article>
     <article class="dash-kpi dash-pink">
       <span class="dash-kpi-label">Caja actual</span>
       <strong class="dash-kpi-value" id="kpiCaja">$ 0.00</strong>
-      <span class="dash-kpi-note">Turno abierto</span>
+      <span class="dash-kpi-note" id="kpiCajaNota">Verificando turno...</span>
     </article>
     <article class="dash-kpi dash-green">
       <span class="dash-kpi-label">Productos en stock</span>
       <strong class="dash-kpi-value" id="kpiStock">0</strong>
-      <span class="dash-kpi-note">--- stock </span>
+      <span class="dash-kpi-note" id="kpiStockNota">0 con stock bajo</span>
     </article>
     <article class="dash-kpi dash-blue">
       <span class="dash-kpi-label">Transacciones</span>
@@ -46,29 +46,21 @@
 
     <article class="dash-card">
       <h2>Ventas de la semana</h2>
-      <div class="dash-chart">
-        <div class="dash-bar" style="--h:0%"><span>Lun</span></div>
-        <div class="dash-bar" style="--h:0%"><span>Mar</span></div>
-        <div class="dash-bar" style="--h:0%"><span>Mié</span></div>
-        <div class="dash-bar" style="--h:0%"><span>Jue</span></div>
-        <div class="dash-bar dash-bar-active" style="--h:0%"><span>Vie</span></div>
-        <div class="dash-bar" style="--h:0%"><span>Sáb</span></div>
-        <div class="dash-bar" style="--h:0%"><span>Dom</span></div>
+      <div class="dash-chart" id="dashChartSemana">
+        <div class="dash-bar" data-dia="1" style="--h:0%"><span>Lun</span></div>
+        <div class="dash-bar" data-dia="2" style="--h:0%"><span>Mar</span></div>
+        <div class="dash-bar" data-dia="3" style="--h:0%"><span>Mié</span></div>
+        <div class="dash-bar" data-dia="4" style="--h:0%"><span>Jue</span></div>
+        <div class="dash-bar" data-dia="5" style="--h:0%"><span>Vie</span></div>
+        <div class="dash-bar" data-dia="6" style="--h:0%"><span>Sáb</span></div>
+        <div class="dash-bar" data-dia="0" style="--h:0%"><span>Dom</span></div>
       </div>
     </article>
 
     <article class="dash-card">
       <h2>Stock bajo</h2>
-      <ul class="dash-stock-list">
-        <!--
-        <li><span>🍎 Manzana roja</span><b class="dash-tag dash-tag-red">3 kg</b></li>
-        <li><span>🥕 Zanahoria</span><b class="dash-tag dash-tag-red">5 kg</b></li>
-        <li><span>🍐 Pera</span><b class="dash-tag dash-tag-yellow">9 kg</b></li>
-        <li><span>🥑 Aguacate</span><b class="dash-tag dash-tag-yellow">12 kg</b></li>
-        <li><span>🫐 Arándano</span><b class="dash-tag dash-tag-yellow">10 pz</b></li>
-        -->
-      </ul>
-      <a href="gestionInventarioInfoPage.html" class="dash-link">Ver inventario completo</a>
+      <ul class="dash-stock-list" id="dashStockBajoList"></ul>
+      <a href="#inventario" onclick="if(typeof cargarProductos==='function') cargarProductos(); return false;" class="dash-link">Ver inventario completo</a>
     </article>
 
     <article class="dash-card">
@@ -77,25 +69,18 @@
         <thead>
           <tr><th>#</th><th>Cliente</th><th>Método</th><th>Total</th><th>Estado</th></tr>
         </thead>
-        <tbody>
-          <!--
-          <tr><td>1045</td><td>Mostrador</td><td>Efectivo</td><td>$ 180.00</td><td><span class="dash-tag dash-tag-green">Pagado</span></td></tr>
-          <tr><td>1044</td><td>María López</td><td>Crédito</td><td>$ 320.00</td><td><span class="dash-tag dash-tag-red">Pendiente</span></td></tr>
-          <tr><td>1043</td><td>Mostrador</td><td>Tarjeta</td><td>$ 95.50</td><td><span class="dash-tag dash-tag-green">Pagado</span></td></tr>
-          <tr><td>1042</td><td>Juan Pérez</td><td>Crédito</td><td>$ 410.00</td><td><span class="dash-tag dash-tag-yellow">Parcial</span></td></tr>
-          -->
-        </tbody>
+        <tbody id="dashUltimasVentasBody"></tbody>
       </table>
     </article>
 
     <article class="dash-card">
       <h2>Accesos rápidos</h2>
       <div class="dash-quick">
-        <button onclick="cargarProductos()" class="dash-quick-item dash-yellow">Registro de Ventas</button>
-        <button onclick="cargarProductos()" class="dash-quick-item dash-pink">Caja</button>
-        <button onclick="cargarProductos()" class="dash-quick-item dash-green">Inventario</button>
-        <button onclick="cargarProductos()" class="dash-quick-item dash-blue">Historial</button>
-        <button onclick="cargarProductos()"class="dash-quick-item dash-red">Reportes</button>
+        <button type="button" onclick="if(typeof cargarRegistrarVenta==='function') cargarRegistrarVenta()" class="dash-quick-item dash-yellow">Registro de Ventas</button>
+        <button type="button" onclick="if(typeof cargarAperturaCaja==='function') cargarAperturaCaja()" class="dash-quick-item dash-pink">Abrir Caja</button>
+        <button type="button" onclick="if(typeof cargarProductos==='function') cargarProductos()" class="dash-quick-item dash-green">Inventario</button>
+        <button type="button" onclick="if(typeof cargarProductos==='function') cargarProductos()" class="dash-quick-item dash-blue">Historial</button>
+        <button type="button" onclick="if(typeof cargarProductos==='function') cargarProductos()" class="dash-quick-item dash-red">Reportes</button>
       </div>
     </article>
 

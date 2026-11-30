@@ -1,0 +1,63 @@
+<div class="contenedor-inventario">
+    <h2 class="titulo-inventario">Consultar Producto</h2>
+
+    <div class="contenedor-edicion">
+        <!-- PANEL IZQUIERDO: Lista de Productos y Buscador -->
+        <div class="panel-edicion panel-izquierdo">
+            <div class="panel-cabecera">
+                <h2 class="panel-titulo">Productos</h2>
+                <div class="busqueda-producto">
+                    <span>🔍</span>
+                    <input type="text" id="buscarProductoConsulta" placeholder="Buscar...">
+                </div>
+            </div>
+            
+            <div class="grid-productos" id="gridProductosConsulta"></div>
+        </div>
+
+        <!-- PANEL DERECHO: Vista Previa y Detalle (Solo lectura) -->
+        <div class="panel-edicion panel-derecho">
+            <div class="contenido-detalle">
+                <!-- Tarjeta de Vista Previa Grande -->
+                <div class="tarjeta-previa">
+                    <h4 id="consultaPrevNombre">Selecciona un producto</h4>
+                    <p id="consultaPrevPrecio">$0.00</p>
+                    <div class="icono-previa" id="consultaPrevIcono">📦</div>
+                </div>
+                
+                <!-- Detalle del Producto -->
+                <form class="formulario-producto" onsubmit="return false;">
+                    <div class="form-grupo">
+                        <label>Nombre</label>
+                        <input type="text" id="consultaNombre" placeholder="---" readonly>
+                    </div>
+                    <div class="form-grupo">
+                        <label>Categoría</label>
+                        <select id="consultaCategoria" disabled>
+                            <option value="">Sin categoría</option>
+                        </select>
+                    </div>
+                    <div class="form-grupo">
+                        <label>Precio</label>
+                        <input type="text" id="consultaPrecio" placeholder="$ 0.00" readonly>
+                    </div>
+                    <div class="form-grupo">
+                        <label>Unidad de Medida</label>
+                        <select id="consultaUnidad" disabled>
+                            <option value="pz">Pieza (pz)</option>
+                            <option value="kg">Kilogramo (kg)</option>
+                        </select>
+                    </div>
+                    <div class="form-grupo">
+                        <label>Cantidad en Stock</label>
+                        <input type="text" id="consultaStock" placeholder="0.00" readonly>
+                    </div>
+                    <div class="form-grupo">
+                        <label>Proveedor</label>
+                        <input type="text" id="consultaProveedor" placeholder="---" readonly>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

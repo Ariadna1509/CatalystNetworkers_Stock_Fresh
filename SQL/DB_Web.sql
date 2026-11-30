@@ -102,6 +102,7 @@ CREATE TABLE IF NOT EXISTS PRODUCTO (
    nombre                  VARCHAR(100)    NOT NULL,
    precio                  DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
    stock                   DECIMAL(10,2)   NOT NULL DEFAULT 0.00,
+   icon                    VARCHAR(191)    NULL,
    CONSTRAINT pk_id_producto PRIMARY KEY (idProducto),
    CONSTRAINT fk_producto_local FOREIGN KEY (idLocal) REFERENCES LOCAL(idLocal) ON UPDATE CASCADE ON DELETE RESTRICT,
    CONSTRAINT fk_producto_categoria FOREIGN KEY (idCategoria) REFERENCES CATEGORIA(idCategoria) ON UPDATE CASCADE ON DELETE RESTRICT
@@ -447,4 +448,85 @@ SELECT CURRENT_ROLE();
 SELECT * FROM LOCATARIO;
 SELECT * FROM LOCAL;
 SELECT * FROM CAJA_COBRO;
-INSERT INTO CAJA_COBRO (idLocal) VALUE (1);
+SELECT * FROM CATEGORIA;
+SELECT * FROM UNIDAD_MEDIDA;
+SELECT * FROM PROVEEDOR;
+SELECT * FROM PRODUCTO;
+SELECT * FROM TURNO;
+INSERT INTO CATEGORIA (idCategoria, nombre, descripcion) VALUES
+(1, 'Frutas y verduras', 'Frutas y verduras frescas'),
+(2, 'Lácteos y huevos', 'Leche, quesos, crema y huevos'),
+(3, 'Carnes y embutidos', 'Carnes y embutidos'),
+(4, 'Abarrotes y despensa', 'Productos de despensa y abarrotes'),
+(5, 'Bebidas', 'Bebidas y líquidos');
+
+INSERT INTO CATEGORIA (idCategoria, nombre) VALUES (6, 'Chatarra');
+
+INSERT INTO UNIDAD_MEDIDA (idUnidad, codigo, descripcion) VALUES
+(1, 'pz', 'Pieza'),
+(2, 'kg', 'Kilogramo'),
+(3, 'g', 'Gramo'),
+(4, 'L', 'Litro'),
+(5, 'ml', 'Mililitro');
+
+INSERT INTO PROVEEDOR (nombre) VALUES
+('Distribuidora del Centro'),
+('Comercializadora San Miguel'),
+('Abastecedora Nacional'),
+('Productos La Esperanza'),
+('Distribuciones del Valle'),
+('Suministros Industriales MX'),
+('Comercializadora El Roble'),
+('Distribuidora Los Pinos'),
+('Abastos Mexicanos'),
+('Proveedora Santa María'),
+('Grupo Comercial del Norte'),
+('Distribuciones La Central'),
+('Productos Selectos'),
+('Suministros del Pacífico'),
+('Comercializadora Nova'),
+('Distribuidora El Sol'),
+('Abastecedora Universal'),
+('Proveedora San José'),
+('Comercializadora del Sur'),
+('Distribuciones Modernas'),
+('Alimentos y Suministros García'),
+('Productos La Huerta'),
+('Distribuidora Monte Verde'),
+('Comercializadora Los Ángeles'),
+('Abastos y Servicios del Valle'),
+('Proveedora Industrial del Centro'),
+('Distribuciones Herrera'),
+('Suministros La Económica'),
+('Comercializadora El Buen Precio'),
+('Grupo Distribuidor Azteca');
+
+INSERT INTO TURNO (nombre, descripcion) VALUES
+('Turno Matutino', 'Horario de apertura'),
+('Turno Vespertino', 'Horario de tarde'),
+('Turno Nocturno', 'Horario nocturno'),
+('Turno Mixto', 'Horario combinado'),
+('Turno Especial', 'Horario para días festivos'),
+('Turno Administrativo', 'Actividades administrativas'),
+('Turno General', 'Horario de trabajo general'),
+('Turno Fin de Semana', 'Horario de sábados y domingos'),
+('Turno Completo', 'Jornada laboral completa'),
+('Turno Reducido', 'Jornada laboral reducida'),
+('Turno A', 'Primer horario de trabajo'),
+('Turno B', 'Segundo horario de trabajo'),
+('Turno C', 'Tercer horario de trabajo'),
+('Turno Auxiliar', 'Horario de personal auxiliar'),
+('Turno Supervisión', 'Horario de supervisores');
+
+INSERT IGNORE INTO TIPO_PAGO (idTipoPago, nombre, descripcion) VALUES
+(1, 'Efectivo', 'Pago en efectivo'),
+(2, 'Tarjeta', 'Pago con tarjeta'),
+(3, 'Transferencia', 'Transferencia bancaria');
+
+-- 2. Asegurar permisos de operación de ventas y caja para el locatario
+GRANT SELECT, INSERT, UPDATE, DELETE ON stock_fresh_web.VENTA         TO 'rol_locatario';
+GRANT SELECT, INSERT, UPDATE, DELETE ON stock_fresh_web.DETALLE_VENTA TO 'rol_locatario';
+GRANT SELECT, INSERT, UPDATE         ON stock_fresh_web.OPERACION     TO 'rol_locatario';
+FLUSH PRIVILEGES;
+
+SELECT * FROM TIPO_PAGO;

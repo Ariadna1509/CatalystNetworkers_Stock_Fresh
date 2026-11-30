@@ -1,9 +1,10 @@
 package com.stockfresh.stockfreshweb.config;
 
-import com.stockfresh.stockfreshweb.security.AuthInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+import com.stockfresh.stockfreshweb.security.AuthInterceptor;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
@@ -19,8 +20,9 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(authInterceptor)
                 .addPathPatterns("/api/**")
                 .excludePathPatterns(
-                    "/api/locatarios/login", 
+                    "/api/locatarios/login",
                     "/api/locatarios/registro",
-                    "/api/cajas/login");
+                    "/api/cajas/login-caja"
+                );
     }
 }

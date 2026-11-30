@@ -1,0 +1,20 @@
+<div class="login-figuritas">  
+    <div class="stageII">
+        <form id="form-login-caja">
+            <h1>Terminal de Caja</h1>
+            <div id="error-caja-alert" style="color: red; margin-bottom: 10px; display: none;"></div>
+            
+            <input type="text" id="usuarioCaja" placeholder="Usuario de Caja" required>
+            <div class="field-pass">
+                <input type="password" id="inputPasswordCaja" placeholder="Contraseña de Caja" required>
+            </div>
+            <button type="submit">Iniciar Sesión y Solicitar Apertura</button>
+        </form>
+    </div>
+
+    <!-- Pantalla de Espera (Bloqueada hasta la aprobación del locatario) -->
+    <div id="waiting-caja-card" style="display: none; text-align: center; padding: 40px;">
+        <h3>Esperando autorización del locatario...</h3>
+        <p>Se ha enviado una notificación al panel principal. Por favor, espere.</p>
+    </div>
+</div>

@@ -1,0 +1,55 @@
+<div class="apertura-caja-wrapper">
+    <h2 class="caja-titulo">Apertura de Caja</h2>
+    
+    <div class="apertura-card">
+        <!-- Columna Izquierda -->
+        <div class="apertura-col-left">
+            <div class="caja-form-group">
+                <label for="aperturaFondoInicial">Fondo Inicial ($)</label>
+                <input type="number" id="aperturaFondoInicial" class="caja-form-control" step="0.01" min="0" value="0.00" required>
+            </div>
+
+            <div class="caja-form-group">
+                <label for="aperturaFecha">Fecha</label>
+                <div class="input-icon-wrapper">
+                    <input type="date" id="aperturaFecha" class="caja-form-control" readonly>
+                </div>
+            </div>
+
+            <div class="caja-form-group">
+                <label for="aperturaHora">Hora</label>
+                <div class="input-icon-wrapper">
+                    <input type="time" id="aperturaHora" class="caja-form-control" readonly>
+                </div> 
+            </div>
+        </div>
+
+        <div class="apertura-divider"></div>
+
+        <!-- Columna Derecha -->
+        <div class="apertura-col-right">
+            <div class="caja-form-group">
+                <label for="aperturaEmpleado">Empleado / Encargado</label>
+                <select id="aperturaEmpleado" class="caja-form-control caja-select-control" disabled>
+                    <option value="">Cargando encargado...</option>
+                </select>
+            </div>
+
+            <div class="caja-form-group">
+                <label for="aperturaCaja">No. Caja</label>
+                <select id="aperturaCaja" class="caja-form-control caja-select-control" required>
+                    <option value="" disabled selected>Selecciona una Caja</option>
+                </select>
+            </div>
+
+            <div class="caja-form-group">
+                <label for="aperturaTurno">Turno</label>
+                <select id="aperturaTurno" class="caja-form-control caja-select-control" required>
+                    <option value="" disabled selected>Selecciona un Turno</option>
+                </select>
+            </div>
+
+            <button type="button" class="btn-aperturar" id="btnAperturarCaja">Aperturar</button>
+        </div>
+    </div>
+</div>

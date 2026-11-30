@@ -1,5 +1,5 @@
 /* =========================================================
-   Stock & Fresh - Reportes
+   Stock & Fresh - Reportes y Gráficas (Estandarizado)
    ========================================================= */
 
 :root {
@@ -11,49 +11,26 @@
   --rosa-activo: #ffe6e6;
   --texto-oscuro: #1a1a1a;
   --sombra-card: 0 4px 12px rgba(201, 93, 106, 0.12);
-  --sombra-card-hover: 0 10px 22px rgba(201, 93, 106, 0.22);
 }
 
 /* =========================================================
-   FOOTER
+   CONTENEDOR Y TÍTULO
    ========================================================= */
-.site-footer {
-  position: absolute;
-  bottom: 0;
-  z-index: 2;
-  width: 100%;
-  padding: 12px 0;
-  background-color: #c3ec8f;
-  text-align: center;
-}
-
-.footer-links {
+.contenedor-reportes {
+  position: relative;
+  z-index: 1;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 30px;
-  margin-bottom: 4px;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 1250px;
+  margin: 0 auto;
+  padding: 60px 20px 120px;
+  box-sizing: border-box;
 }
 
-.footer-links a {
-  color: #4a6b1a;
-  text-decoration: underline;
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.footer-copy p {
-  margin: 0;
-  font-size: 12px;
-  color: #3b5712;
-}
-
-/* =========================================================
-   TÍTULOS 
-   ========================================================= */
-.titulo-historial,
 .titulo-reporte {
-  margin: 0;
+  margin: 0 0 50px;
   font-family: "Times New Roman", Georgia, serif;
   font-size: clamp(2.2rem, 4vw, 3.2rem);
   font-weight: 700;
@@ -61,56 +38,18 @@
   text-align: center;
 }
 
-.titulo-historial {
-  margin-top: -80px;         
-}
-
-.header-titulo-seccion {
-  width: 100%;
-  margin: 10px 0 20px;
-  text-align: center;
-}
-
-.titulo-inventario {
-  margin: 0;
-  font-family: "Times New Roman", Georgia, serif;
-  font-size: 32px;
-  font-weight: 700;
-  color: var(--rosa-titulo);
-}
-
 /* =========================================================
-   INSIGNIA DE ESTADO
+   PANELES (GRÁFICA Y MÉTRICAS)
    ========================================================= */
-.cart-status {
-  display: inline-block;
-  padding: 8px 18px;
-  background: #fff;
-  border-radius: 999px;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
-  font-size: 15px;
-  font-weight: bold;
-  color: #333;
-}
-
-/* =========================================================
-   PANELES 
-   ========================================================= */
-.contenedor-edicion {
-  position: relative;
-  z-index: 2;
+.paneles-reportes {
   display: flex;
   flex-direction: row;
   justify-content: center;
   gap: 30px;
   width: 100%;
-  max-width: 1250px;
-  margin: 50px auto 0;
-  padding-bottom: 120px;     
-  box-sizing: border-box;
 }
 
-.panel-edicion {
+.panel-reporte {
   display: flex;
   flex-direction: column;
   width: 50%;
@@ -122,27 +61,35 @@
   box-shadow: var(--sombra-card);
 }
 
-.panel-cabecera {
+.panel-reporte-cabecera {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 12px;
   margin-bottom: 20px;
 }
 
-.panel-titulo {
+.panel-reporte-titulo {
   margin: 0;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 16px;
   font-weight: bold;
   color: #000;
 }
 
-/* Selector de años */
+/* Selector de filtro / años */
 .combo-filtro {
-  padding: 8px 15px;
-  background: #fff;
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 8px 34px 8px 15px;
+  background-color: #fff;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg viewBox='0 0 24 24' width='16' height='16' fill='%23c95d6a' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='M7 10l5 5 5-5z'/%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
   border: 1px solid var(--rosa-borde);
   border-radius: 8px;
   outline: none;
+  font-family: Arial, Helvetica, sans-serif;
   font-size: 13px;
   color: var(--rosa-titulo);
   cursor: pointer;
@@ -168,7 +115,7 @@
 }
 
 /* =========================================================
-   MÉTRICAS 
+   MÉTRICAS
    ========================================================= */
 .lista-metricas {
   display: flex;
@@ -230,37 +177,23 @@
    RESPONSIVE
    ========================================================= */
 @media (max-width: 900px) {
-  .contenedor-edicion {
+  .paneles-reportes {
     flex-direction: column;
     align-items: center;
-    padding: 0 20px 120px;
   }
 
-  .panel-edicion {
+  .panel-reporte {
     width: 100%;
-  }
-
-  .titulo-historial {
-    margin-top: 0;
   }
 }
 
 @media (max-width: 520px) {
-  .panel-cabecera {
+  .panel-reporte-cabecera {
     flex-direction: column;
     align-items: stretch;
-    gap: 12px;
   }
 
   .area-grafica {
     height: 240px;
-  }
-
-  .footer-links {
-    gap: 14px;
-  }
-
-  .fruta {
-    opacity: 0.5;            
   }
 }
