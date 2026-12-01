@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.stockfresh.stockfreshweb.model.*;
 import com.stockfresh.stockfreshweb.repository.*;
+import com.stockfresh.stockfreshweb.security.AutorizacionService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -35,10 +36,11 @@ public class CajaController {
     private final TurnoRepository turnoRepository;
     private final OperacionRepository operacionRepository;
     private final LocalRepository localRepository;
+    private final AutorizacionService auth;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-    // usuario -> [fallos, momento del último fallo]
     private final Map<String, long[]> intentos = new ConcurrentHashMap<>();
+    private final Map<Long, HttpSession> sesionesActivasCaja = new ConcurrentHashMap<>();
 
     public record AperturaRequest(
         Long idLocal,
@@ -74,38 +76,20 @@ public class CajaController {
                           TurnoRepository turnoRepository,
                           OperacionRepository operacionRepository,
                           LocalRepository localRepository,
-                          SimpMessagingTemplate messagingTemplate) {
+                          SimpMessagingTemplate messagingTemplate,
+                          AutorizacionService auth) {
         this.cajaRepository = cajaRepository;
         this.turnoRepository = turnoRepository;
         this.operacionRepository = operacionRepository;
         this.localRepository = localRepository;
         this.messagingTemplate = messagingTemplate;
-    }
-
-    // ------------------------------------------------------------------
-    // Helpers de sesión / permisos
-    // ------------------------------------------------------------------
-
-    private boolean esCaja(HttpSession s) {
-        return "Caja".equals(s.getAttribute("rol"));
-    }
-
-    /** Locatario dueño del local, o cajero asignado a ese local. */
-    private boolean puedeOperarLocal(HttpSession s, Long idLocal) {
-        if (idLocal == null) return false;
-        Object idLoc = s.getAttribute("idLocatario");
-        if (idLoc != null) {
-            Local l = localRepository.findById(idLocal).orElse(null);
-            return l != null && idLoc.toString().equals(l.getIdLocatario());
-        }
-        return esCaja(s) && idLocal.equals(s.getAttribute("idLocal"));
+        this.auth = auth;
     }
 
     private boolean contrasenaValida(CajaCobro caja, String plano) {
         String guardada = caja.getContrasena();
         if (guardada == null) return false;
         if (guardada.startsWith("$2")) return encoder.matches(plano, guardada);
-        // Cuentas antiguas en texto plano: se validan y se migran a BCrypt.
         if (guardada.equals(plano)) {
             caja.setContrasena(encoder.encode(plano));
             return true;
@@ -129,29 +113,40 @@ public class CajaController {
             (v == null || ahora - v[1] > BLOQUEO_MS) ? new long[]{1, ahora} : new long[]{v[0] + 1, ahora});
     }
 
+    private void invalidarSesionCaja(Long idCaja) {
+        HttpSession s = sesionesActivasCaja.remove(idCaja);
+        if (s != null) {
+            try { s.invalidate(); } catch (IllegalStateException ignored) {}
+        }
+    }
+
     // ------------------------------------------------------------------
     // Consultas
     // ------------------------------------------------------------------
 
     @GetMapping("/turnos")
-    public ResponseEntity<List<Turno>> listarTurnos() {
+    public ResponseEntity<List<Turno>> listarTurnos(HttpSession sesion) {
+        auth.obtenerRol(sesion);
         return ResponseEntity.ok(turnoRepository.findAll());
     }
 
-    /** Contexto de la sesión actual (sirve igual para locatario o cajero). */
     @GetMapping("/contexto")
     public ResponseEntity<?> contexto(HttpSession sesion) {
-        Object rol = sesion.getAttribute("rol");
-        if (rol == null) return ResponseEntity.status(401).body("Inicia sesión");
+        String rol = auth.obtenerRol(sesion);
 
         Map<String, Object> ctx = new LinkedHashMap<>();
-        ctx.put("rol", rol.toString());
+        ctx.put("rol", rol);
         ctx.put("nombre", String.valueOf(sesion.getAttribute("nombre")));
 
-        Object idLoc = sesion.getAttribute("idLocatario");
-        if (idLoc != null) {
-            List<Local> locales = localRepository.findByIdLocatario(idLoc.toString());
-            ctx.put("idUsuario", idLoc.toString());
+        if (AutorizacionService.ROL_ADMIN.equals(rol)) {
+            List<Local> todos = localRepository.findAll();
+            ctx.put("idUsuario", String.valueOf(sesion.getAttribute("idAdmin")));
+            ctx.put("idLocal", todos.isEmpty() ? null : todos.get(0).getIdLocal());
+            ctx.put("idCajaCobro", null);
+        } else if (AutorizacionService.ROL_LOCATARIO.equals(rol)) {
+            String idLoc = String.valueOf(sesion.getAttribute("idLocatario"));
+            List<Local> locales = localRepository.findByIdLocatario(idLoc);
+            ctx.put("idUsuario", idLoc);
             ctx.put("idLocal", locales.isEmpty() ? null : locales.get(0).getIdLocal());
             ctx.put("idCajaCobro", null);
         } else {
@@ -164,42 +159,41 @@ public class CajaController {
 
     @GetMapping("/local/{idLocal}")
     public ResponseEntity<?> listarCajasPorLocal(@PathVariable Long idLocal, HttpSession sesion) {
-        if (sesion.getAttribute("rol") == null) return ResponseEntity.status(401).body("Inicia sesión");
+        auth.exigirAccesoLocal(sesion, idLocal);
 
-        Local local = localRepository.findById(idLocal).orElse(null);
-        if (local == null) return ResponseEntity.status(404).body("Local no localizado");
-        if (!puedeOperarLocal(sesion, idLocal)) {
-            return ResponseEntity.status(403).body("Ese local no es tuyo");
-        }
-
-        // El cajero solo ve su propia caja
-        if (esCaja(sesion) && sesion.getAttribute("idLocatario") == null) {
+        if (auth.esCaja(sesion)) {
             Long idCajaSesion = (Long) sesion.getAttribute("idCajaCobro");
             List<CajaCobro> propia = cajaRepository.findById(idCajaSesion).map(List::of).orElse(List.of());
             return ResponseEntity.ok(propia);
         }
 
         List<CajaCobro> cajas = cajaRepository.findByIdLocal(idLocal);
-        if (cajas.isEmpty()) {
-            CajaCobro cajaDefault = new CajaCobro();
-            cajaDefault.setIdLocal(idLocal);
-            cajaDefault.setIdLocatario(local.getIdLocatario());
-            cajaDefault.setUsuario("caja_local_" + idLocal);
-            cajaDefault.setNombre("Caja Principal #1");
-            cajaDefault.setContrasena(encoder.encode("1234"));
-            cajaDefault.setStatus("Inactiva");
-            cajaRepository.save(cajaDefault);
-            cajas = List.of(cajaDefault);
-        }
-
-        return ResponseEntity.ok(cajas);
+        List<Map<String, Object>> resp = cajas.stream().map(c -> {
+            boolean turnoAbierto = operacionRepository
+                    .findFirstByIdCajaAndHoraCierreIsNullOrderByIdFichajeDesc(c.getIdCajaCobro())
+                    .isPresent();
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("idCajaCobro", c.getIdCajaCobro());
+            m.put("idLocal", c.getIdLocal());
+            m.put("usuario", c.getUsuario());
+            m.put("nombre", c.getNombre());
+            m.put("estado", c.getEstado());
+            m.put("status", c.getStatus());
+            m.put("turnoAbierto", turnoAbierto);
+            return m;
+        }).toList();
+        return ResponseEntity.ok(resp);
     }
 
     @GetMapping("/activa/{idLocal}")
     public ResponseEntity<?> obtenerOperacionActiva(@PathVariable Long idLocal, HttpSession sesion) {
-        if (sesion.getAttribute("rol") == null) return ResponseEntity.status(401).body("Inicia sesión");
-        if (!puedeOperarLocal(sesion, idLocal)) {
-            return ResponseEntity.status(403).body("No tienes permiso sobre este local");
+        auth.exigirAccesoLocal(sesion, idLocal);
+
+        if (auth.esCaja(sesion)) {
+            Long idCajaSesion = (Long) sesion.getAttribute("idCajaCobro");
+            return operacionRepository.findFirstByIdCajaAndHoraCierreIsNullOrderByIdFichajeDesc(idCajaSesion)
+                    .<ResponseEntity<?>>map(ResponseEntity::ok)
+                    .orElseGet(() -> ResponseEntity.ok(Map.of("abierta", false)));
         }
 
         return operacionRepository.findFirstByIdLocalAndHoraCierreIsNullOrderByIdFichajeDesc(idLocal)
@@ -207,38 +201,42 @@ public class CajaController {
                 .orElseGet(() -> ResponseEntity.ok(Map.of("abierta", false)));
     }
 
-    /** Solicitudes de pase de lista que llegaron cuando el locatario no estaba conectado. */
     @GetMapping("/pendientes")
     public ResponseEntity<?> pendientes(HttpSession sesion) {
-        Object idLoc = sesion.getAttribute("idLocatario");
-        if (idLoc == null) return ResponseEntity.status(401).body("Inicia sesión");
-        return ResponseEntity.ok(cajaRepository.findByIdLocatarioAndEstado(idLoc.toString(), PENDIENTE));
+        String rol = auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
+        if (AutorizacionService.ROL_ADMIN.equals(rol)) {
+            return ResponseEntity.ok(cajaRepository.findAll().stream()
+                    .filter(c -> PENDIENTE.equals(c.getEstado()))
+                    .toList());
+        }
+        String idLoc = String.valueOf(sesion.getAttribute("idLocatario"));
+        return ResponseEntity.ok(cajaRepository.findByIdLocatarioAndEstado(idLoc, PENDIENTE));
     }
 
-    /** Estado actual de una caja: la terminal lo consulta al conectar para no perder mensajes. */
     @GetMapping("/estado/{idCaja}")
     public ResponseEntity<?> estado(@PathVariable Long idCaja, HttpSession sesion) {
-        if (sesion.getAttribute("rol") == null) return ResponseEntity.status(401).body("Inicia sesión");
-
         CajaCobro caja = cajaRepository.findById(idCaja).orElse(null);
-        if (caja == null) return ResponseEntity.status(404).body("Caja no encontrada");
+        auth.exigirAccesoCaja(sesion, caja);
 
-        boolean esSuCaja = esCaja(sesion) && idCaja.equals(sesion.getAttribute("idCajaCobro"));
-        boolean esDueno = sesion.getAttribute("idLocatario") != null
-                && sesion.getAttribute("idLocatario").toString().equals(caja.getIdLocatario());
-        if (!esSuCaja && !esDueno) return ResponseEntity.status(403).body("Sin permiso");
+        boolean abierta = operacionRepository
+                .findFirstByIdCajaAndHoraCierreIsNullOrderByIdFichajeDesc(idCaja)
+                .isPresent();
 
-        return ResponseEntity.ok(Map.of("estado", caja.getEstado(), "status", caja.getStatus()));
+        return ResponseEntity.ok(Map.of(
+            "estado", caja.getEstado(),
+            "status", caja.getStatus(),
+            "abierta", abierta
+        ));
     }
 
     // ------------------------------------------------------------------
-    // Apertura / cierre
+    // Apertura / Cierre normal (solo Caja sobre SU propia caja)
     // ------------------------------------------------------------------
 
     @PostMapping("/aperturar")
     @Transactional
     public ResponseEntity<?> aperturarCaja(@RequestBody AperturaRequest datos, HttpSession sesion) {
-        if (sesion.getAttribute("rol") == null) return ResponseEntity.status(401).body("Inicia sesión");
+        String rol = auth.exigirRol(sesion, AutorizacionService.ROL_CAJA, AutorizacionService.ROL_ADMIN);
 
         if (datos.idLocal() == null || datos.idCaja() == null || datos.idTurno() == null
             || datos.fondoInicial() == null || datos.fecha() == null || datos.horaApertura() == null) {
@@ -247,35 +245,30 @@ public class CajaController {
         if (datos.fondoInicial().signum() < 0) {
             return ResponseEntity.badRequest().body("El fondo inicial no puede ser negativo");
         }
-        if (!puedeOperarLocal(sesion, datos.idLocal())) {
-            return ResponseEntity.status(403).body("No tienes permiso sobre este local");
-        }
+
+        auth.exigirAccesoLocal(sesion, datos.idLocal());
+
         if (!turnoRepository.existsById(datos.idTurno())) {
             return ResponseEntity.badRequest().body("Turno no válido");
-        }
-
-        if (operacionRepository.findFirstByIdLocalAndHoraCierreIsNullOrderByIdFichajeDesc(datos.idLocal()).isPresent()) {
-            return ResponseEntity.status(409).body("Ya tienes una caja abierta. Realiza el cierre antes de abrir otra.");
         }
 
         CajaCobro caja = cajaRepository.findById(datos.idCaja()).orElse(null);
         if (caja == null || !caja.getIdLocal().equals(datos.idLocal())) {
             return ResponseEntity.status(404).body("Caja no encontrada");
         }
+        auth.exigirAccesoCaja(sesion, caja);
 
-        // El cajero solo puede abrir su propia caja y solo si ya fue autorizada
-        if (sesion.getAttribute("idLocatario") == null && esCaja(sesion)) {
-            if (!datos.idCaja().equals(sesion.getAttribute("idCajaCobro"))) {
-                return ResponseEntity.status(403).body("Solo puedes abrir tu propia caja");
-            }
-            if (!"CONECTADA".equals(caja.getEstado())) {
-                return ResponseEntity.status(403).body("Tu caja aún no ha sido autorizada");
-            }
+        if (operacionRepository.findFirstByIdCajaAndHoraCierreIsNullOrderByIdFichajeDesc(caja.getIdCajaCobro()).isPresent()) {
+            return ResponseEntity.status(409).body("Tu caja ya está abierta. Ciérrala antes de volver a aperturar.");
+        }
+
+        if (AutorizacionService.ROL_CAJA.equals(rol) && !"CONECTADA".equals(caja.getEstado())) {
+            return ResponseEntity.status(403).body("Tu caja aún no ha sido autorizada por el locatario");
         }
 
         Operacion op = new Operacion();
         op.setIdLocal(datos.idLocal());
-        op.setIdCaja(datos.idCaja());
+        op.setIdCaja(caja.getIdCajaCobro());
         op.setIdTurno(datos.idTurno());
         op.setFecha(datos.fecha());
         op.setHoraApertura(datos.horaApertura());
@@ -296,10 +289,16 @@ public class CajaController {
         ));
     }
 
+    /**
+     * Cierre normal del puesto de trabajo:
+     * - La Caja solo puede cerrar SU propia caja abierta.
+     * - Al cerrar, pasa a DESCONECTADA y se cierra su sesión; si quiere volver a abrir,
+     *   debe volver a iniciar sesión y solicitar autorización al locatario.
+     */
     @PutMapping("/cerrar")
     @Transactional
     public ResponseEntity<?> cerrarCaja(@RequestBody CierreRequest datos, HttpSession sesion) {
-        if (sesion.getAttribute("rol") == null) return ResponseEntity.status(401).body("Inicia sesión");
+        String rol = auth.exigirRol(sesion, AutorizacionService.ROL_CAJA, AutorizacionService.ROL_ADMIN);
 
         if (datos.idFichaje() == null || datos.horaCierre() == null || datos.fondoFinal() == null) {
             return ResponseEntity.badRequest().body("Completa los datos obligatorios del cierre");
@@ -315,34 +314,65 @@ public class CajaController {
         if (op.getHoraCierre() != null) {
             return ResponseEntity.status(409).body("Esta caja ya fue cerrada anteriormente");
         }
-        if (!puedeOperarLocal(sesion, op.getIdLocal())) {
-            return ResponseEntity.status(403).body("No tienes permiso para cerrar esta caja");
-        }
-        if (sesion.getAttribute("idLocatario") == null && esCaja(sesion)
-            && !op.getIdCaja().equals(sesion.getAttribute("idCajaCobro"))) {
-            return ResponseEntity.status(403).body("Solo puedes cerrar tu propia caja");
-        }
+
+        CajaCobro caja = cajaRepository.findById(op.getIdCaja()).orElse(null);
+        auth.exigirAccesoCaja(sesion, caja);
 
         op.setHoraCierre(datos.horaCierre());
         op.setFondoFinal(datos.fondoFinal());
         if (datos.numTransaccion() != null) op.setNumTransaccion(datos.numTransaccion());
         if (datos.efectivo() != null) op.setEfectivo(datos.efectivo());
         if (datos.transferencia() != null) op.setTransferencia(datos.transferencia());
-
         operacionRepository.save(op);
 
-        CajaCobro caja = cajaRepository.findById(op.getIdCaja()).orElse(null);
-        if (caja != null) {
-            caja.setStatus("Inactiva");
-            caja.setEstado("DESCONECTADA");
-            cajaRepository.save(caja);
+        caja.setStatus("Inactiva");
+        caja.setEstado("DESCONECTADA");
+        cajaRepository.save(caja);
+
+        sesionesActivasCaja.remove(caja.getIdCajaCobro());
+        if (AutorizacionService.ROL_CAJA.equals(rol)) {
+            sesion.invalidate();
         }
 
-        return ResponseEntity.ok(Map.of("mensaje", "Cierre de caja registrado exitosamente"));
+        return ResponseEntity.ok(Map.of(
+            "mensaje", "Caja cerrada. Para volver a abrirla deberás solicitar autorización al locatario."
+        ));
+    }
+
+    /**
+     * Cierre forzado / expulsión por parte del Locatario o Administrador:
+     * cierra la operación abierta (si existe), pasa la caja a DESCONECTADA,
+     * invalida la sesión de la terminal y le avisa por WebSocket ("BOTADA").
+     */
+    @PutMapping("/forzar-cierre/{idCaja}")
+    @Transactional
+    public ResponseEntity<?> forzarCierreCaja(@PathVariable Long idCaja, HttpSession sesion) {
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
+
+        CajaCobro caja = cajaRepository.findById(idCaja).orElse(null);
+        auth.exigirAccesoCaja(sesion, caja);
+
+        operacionRepository.findFirstByIdCajaAndHoraCierreIsNullOrderByIdFichajeDesc(idCaja)
+                .ifPresent(op -> {
+                    op.setHoraCierre(LocalTime.now());
+                    if (op.getFondoFinal() == null) {
+                        op.setFondoFinal(op.getEfectivo());
+                    }
+                    operacionRepository.save(op);
+                });
+
+        caja.setStatus("Inactiva");
+        caja.setEstado("DESCONECTADA");
+        cajaRepository.save(caja);
+
+        invalidarSesionCaja(idCaja);
+        messagingTemplate.convertAndSend("/topic/caja/" + idCaja + "/estado", "BOTADA");
+
+        return ResponseEntity.ok(Map.of("mensaje", "Caja cerrada y empleado desconectado de su puesto"));
     }
 
     // ------------------------------------------------------------------
-    // Flujo de pase de lista (login de caja -> aprobación del locatario)
+    // Flujo de pase de lista (login de caja -> aprobación del locatario/admin)
     // ------------------------------------------------------------------
 
     @PostMapping("/login-caja")
@@ -369,17 +399,18 @@ public class CajaController {
         caja.setFechaSolicitud(LocalDateTime.now());
         cajaRepository.save(caja);
 
-        // Sesión propia del cajero (sin idLocatario: no tiene permisos de dueño).
-        // Si en este navegador ya hay un locatario con sesión, NO se pisa (útil al probar en pestañas).
         HttpSession actual = request.getSession(false);
-        boolean hayLocatario = actual != null && actual.getAttribute("idLocatario") != null;
-        if (!hayLocatario) {
+        boolean hayDuenoOAdmin = actual != null
+                && (AutorizacionService.ROL_LOCATARIO.equals(actual.getAttribute("rol"))
+                    || AutorizacionService.ROL_ADMIN.equals(actual.getAttribute("rol")));
+        if (!hayDuenoOAdmin) {
             if (actual != null) actual.invalidate();
             HttpSession s = request.getSession(true);
-            s.setAttribute("rol", "Caja");
+            s.setAttribute("rol", AutorizacionService.ROL_CAJA);
             s.setAttribute("idCajaCobro", caja.getIdCajaCobro());
             s.setAttribute("idLocal", caja.getIdLocal());
             s.setAttribute("nombre", caja.getNombre());
+            sesionesActivasCaja.put(caja.getIdCajaCobro(), s);
         }
 
         String nombre = caja.getNombre() != null ? caja.getNombre() : "Caja";
@@ -403,14 +434,11 @@ public class CajaController {
     @PutMapping("/autorizar/{idCaja}")
     @Transactional
     public ResponseEntity<?> autorizarCaja(@PathVariable Long idCaja, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión como locatario");
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
 
         CajaCobro caja = cajaRepository.findById(idCaja).orElse(null);
-        if (caja == null) return ResponseEntity.status(404).body("Caja no encontrada");
-        if (!idSesion.toString().equals(caja.getIdLocatario())) {
-            return ResponseEntity.status(403).body("No tienes permisos sobre esta caja");
-        }
+        auth.exigirAccesoCaja(sesion, caja);
+
         if (!PENDIENTE.equals(caja.getEstado())) {
             return ResponseEntity.status(409).body("La caja no tiene una solicitud pendiente");
         }
@@ -427,14 +455,11 @@ public class CajaController {
     @PutMapping("/rechazar/{idCaja}")
     @Transactional
     public ResponseEntity<?> rechazarCaja(@PathVariable Long idCaja, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión como locatario");
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
 
         CajaCobro caja = cajaRepository.findById(idCaja).orElse(null);
-        if (caja == null) return ResponseEntity.status(404).body("Caja no encontrada");
-        if (!idSesion.toString().equals(caja.getIdLocatario())) {
-            return ResponseEntity.status(403).body("No tienes permisos sobre esta caja");
-        }
+        auth.exigirAccesoCaja(sesion, caja);
+
         if (!PENDIENTE.equals(caja.getEstado())) {
             return ResponseEntity.status(409).body("La caja no tiene una solicitud pendiente");
         }
@@ -443,6 +468,7 @@ public class CajaController {
         caja.setEstado("DESCONECTADA");
         cajaRepository.save(caja);
 
+        invalidarSesionCaja(idCaja);
         messagingTemplate.convertAndSend("/topic/caja/" + caja.getIdCajaCobro() + "/estado", "RECHAZADA");
 
         return ResponseEntity.ok(Map.of("mensaje", "Solicitud rechazada"));
@@ -450,8 +476,20 @@ public class CajaController {
 
     @PostMapping("/logout-caja")
     public ResponseEntity<?> logoutCaja(HttpSession sesion) {
-        // Solo cierra sesiones de cajero; nunca la de un locatario
-        if (esCaja(sesion)) sesion.invalidate();
+        if (sesion != null && AutorizacionService.ROL_CAJA.equals(sesion.getAttribute("rol"))) {
+            Object idCaja = sesion.getAttribute("idCajaCobro");
+            if (idCaja instanceof Long id) {
+                sesionesActivasCaja.remove(id);
+                cajaRepository.findById(id).ifPresent(c -> {
+                    if (operacionRepository.findFirstByIdCajaAndHoraCierreIsNullOrderByIdFichajeDesc(id).isEmpty()) {
+                        c.setEstado("DESCONECTADA");
+                        c.setStatus("Inactiva");
+                        cajaRepository.save(c);
+                    }
+                });
+            }
+            sesion.invalidate();
+        }
         return ResponseEntity.ok(Map.of("mensaje", "Sesión de caja cerrada"));
     }
 }

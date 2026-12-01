@@ -1,5 +1,5 @@
 (function () {
-    if (window.__socketLocatarioCargado) return;   // evita doble carga
+    if (window.__socketLocatarioCargado) return;
     window.__socketLocatarioCargado = true;
 
     const API = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : 'http://localhost:8080';
@@ -8,7 +8,7 @@
     let idActual = null;
     let detenido = true;
     let timerReconexion = null;
-    const enCurso = new Set();   // solicitudes que ya se están mostrando
+    const enCurso = new Set();
 
     async function autorizar(idCaja) {
         try {
@@ -27,6 +27,19 @@
         }
     }
 
+    window.forzarCierreCajaRemota = async function (idCaja) {
+        if (!confirm('¿Cerrar esta caja y desconectar al empleado de su puesto?')) return;
+        try {
+            const r = await fetch(`${API}/api/cajas/forzar-cierre/${idCaja}`, {
+                method: 'PUT',
+                credentials: 'include'
+            });
+            alert(r.ok ? 'Caja cerrada y empleado desconectado.' : (await r.text()) || 'No se pudo cerrar la caja.');
+        } catch (e) {
+            console.error('Error al forzar cierre de caja:', e);
+        }
+    };
+
     async function manejarSolicitud(data) {
         if (!data || enCurso.has(data.idCajaCobro)) return;
         enCurso.add(data.idCajaCobro);
@@ -39,7 +52,6 @@
         }
     }
 
-    // Solicitudes que llegaron mientras el locatario no estaba conectado
     async function cargarPendientes() {
         try {
             const r = await fetch(`${API}/api/cajas/pendientes`, { credentials: 'include' });
@@ -68,7 +80,6 @@
             });
             cargarPendientes();
         }, function () {
-            // Conexión caída: reintentar
             cliente = null;
             if (!detenido) {
                 clearTimeout(timerReconexion);
@@ -79,8 +90,8 @@
 
     window.iniciarEscuchaLocatario = function (idLocatario) {
         if (!idLocatario) return;
-        if (idActual === idLocatario && !detenido) return;   // ya escuchando
-        window.detenerEscuchaLocatario();                    // por si había otro usuario
+        if (idActual === idLocatario && !detenido) return;
+        window.detenerEscuchaLocatario();
         idActual = idLocatario;
         detenido = false;
         conectar(idLocatario);
@@ -97,7 +108,6 @@
         cliente = null;
     };
 
-    // Al recargar la página, si ya hay sesión de locatario, reconectar solo
     document.addEventListener('DOMContentLoaded', async () => {
         try {
             const r = await fetch(`${API}/api/locatarios/me`, { credentials: 'include' });

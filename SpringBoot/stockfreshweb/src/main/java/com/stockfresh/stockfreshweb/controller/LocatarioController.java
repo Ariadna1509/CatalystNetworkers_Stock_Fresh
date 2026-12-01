@@ -6,6 +6,7 @@ import com.stockfresh.stockfreshweb.model.Locatario;
 import com.stockfresh.stockfreshweb.repository.CajaCobroRepository;
 import com.stockfresh.stockfreshweb.repository.LocalRepository;
 import com.stockfresh.stockfreshweb.repository.LocatarioRepository;
+import com.stockfresh.stockfreshweb.security.AutorizacionService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -26,9 +27,11 @@ public class LocatarioController {
     private final CajaCobroRepository cajaCobroRepository;
     private final LocatarioRepository locatarioRepository;
     private final LocalRepository localRepository;
+    private final AutorizacionService auth;
     private final BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     public record RegistroLocalRequest(
+        String idLocatario,
         String nombre,
         String correoElectronico,
         String numeroTelefono
@@ -68,10 +71,14 @@ public class LocatarioController {
         String numeroTelefono
     ) {}
 
-    public LocatarioController(LocatarioRepository locatarioRepository, LocalRepository localRepository, CajaCobroRepository cajaCobroRepository) {
+    public LocatarioController(LocatarioRepository locatarioRepository,
+                               LocalRepository localRepository,
+                               CajaCobroRepository cajaCobroRepository,
+                               AutorizacionService auth) {
         this.locatarioRepository = locatarioRepository;
         this.localRepository = localRepository;
         this.cajaCobroRepository = cajaCobroRepository;
+        this.auth = auth;
     }
 
     @PostMapping("/registro")
@@ -92,7 +99,7 @@ public class LocatarioController {
         nuevo.setCorreoElectronico(datos.correoElectronico().trim());
         nuevo.setNumeroCelular(datos.numeroCelular() != null ? datos.numeroCelular().trim() : null);
         nuevo.setContrasena(passwordEncoder.encode(datos.contrasena()));
-        nuevo.setRol("Locatario");
+        nuevo.setRol(AutorizacionService.ROL_LOCATARIO);
 
         try {
             locatarioRepository.save(nuevo);
@@ -119,18 +126,19 @@ public class LocatarioController {
     }
 
     @PostMapping("/registroLocal")
+    @Transactional
     public ResponseEntity<?> registroLocal(@RequestBody RegistroLocalRequest datos, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) {
-            return ResponseEntity.status(401).body("Inicia sesión para registrar un local");
-        }
+        String rol = auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
 
         if (vacio(datos.nombre()) || vacio(datos.correoElectronico()) || vacio(datos.numeroTelefono())) {
             return ResponseEntity.badRequest().body("Completa los datos");
         }
 
-        String idLocatario = idSesion.toString();
-        if (!locatarioRepository.existsById(idLocatario)) {
+        String idLocatario = AutorizacionService.ROL_ADMIN.equals(rol)
+                ? (datos.idLocatario() != null ? datos.idLocatario().trim() : "")
+                : String.valueOf(sesion.getAttribute("idLocatario"));
+
+        if (vacio(idLocatario) || !locatarioRepository.existsById(idLocatario)) {
             return ResponseEntity.status(404).body("El locatario no existe");
         }
 
@@ -188,9 +196,14 @@ public class LocatarioController {
 
     @GetMapping("/me")
     public ResponseEntity<?> me(HttpSession sesion) {
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
         Object id = sesion.getAttribute("idLocatario");
         if (id == null) {
-            return ResponseEntity.status(401).body("No hay sesión activa");
+            return ResponseEntity.ok(Map.of(
+                "idAdmin", sesion.getAttribute("idAdmin"),
+                "nombre", String.valueOf(sesion.getAttribute("nombre")),
+                "rol", String.valueOf(sesion.getAttribute("rol"))
+            ));
         }
         return ResponseEntity.ok(Map.of(
             "idLocatario", id.toString(),
@@ -207,12 +220,24 @@ public class LocatarioController {
 
     @GetMapping("/perfil")
     public ResponseEntity<?> datosPerfil(HttpSession sesion) {
-        Object id = sesion.getAttribute("idLocatario");
-        if (id == null) {
-            return ResponseEntity.status(401).body("Sesión cerrada, inicia sesión");
+        String rol = auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
+
+        if (AutorizacionService.ROL_ADMIN.equals(rol)) {
+            List<Local> todosLocales = localRepository.findAll();
+            PerfilLocatarioResponse adminDto = new PerfilLocatarioResponse(
+                String.valueOf(sesion.getAttribute("idAdmin")),
+                String.valueOf(sesion.getAttribute("nombre")),
+                "",
+                "",
+                rol
+            );
+            return ResponseEntity.ok(Map.of(
+                "locatario", adminDto,
+                "local", todosLocales
+            ));
         }
 
-        String idLocatario = id.toString();
+        String idLocatario = String.valueOf(sesion.getAttribute("idLocatario"));
         Optional<Locatario> locatarioOpt = locatarioRepository.findById(idLocatario);
         if (locatarioOpt.isEmpty()) {
             return ResponseEntity.status(404).body("Locatario no encontrado");
@@ -237,10 +262,9 @@ public class LocatarioController {
 
     @PutMapping("/actualizar")
     public ResponseEntity<?> actualizarPerfil(@RequestBody ActualizarPerfilRequest datos, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión");
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO);
 
-        Locatario loc = locatarioRepository.findById(idSesion.toString()).orElse(null);
+        Locatario loc = locatarioRepository.findById(String.valueOf(sesion.getAttribute("idLocatario"))).orElse(null);
         if (loc == null) return ResponseEntity.status(404).body("Locatario no encontrado");
 
         if (vacio(datos.nombre()) || vacio(datos.correoElectronico())) {
@@ -267,10 +291,9 @@ public class LocatarioController {
     @DeleteMapping("/eliminar")
     @Transactional
     public ResponseEntity<?> eliminarCuenta(HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión");
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO);
 
-        String idLoc = idSesion.toString();
+        String idLoc = String.valueOf(sesion.getAttribute("idLocatario"));
         Locatario loc = locatarioRepository.findById(idLoc).orElse(null);
         if (loc == null) return ResponseEntity.status(404).body("Cuenta no encontrada");
 
@@ -289,14 +312,8 @@ public class LocatarioController {
     public ResponseEntity<?> actualizarLocal(@PathVariable Long idLocal,
                                              @RequestBody ActualizarLocalRequest datos,
                                              HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión");
-
-        Local local = localRepository.findById(idLocal).orElse(null);
-        if (local == null) return ResponseEntity.status(404).body("Local no encontrado");
-        if (!idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Ese local no es tuyo");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
+        Local local = auth.exigirAccesoLocal(sesion, idLocal);
 
         if (vacio(datos.nombre())) {
             return ResponseEntity.badRequest().body("El nombre del local es obligatorio");
@@ -312,14 +329,8 @@ public class LocatarioController {
 
     @DeleteMapping("/locales/{idLocal}")
     public ResponseEntity<?> eliminarLocal(@PathVariable Long idLocal, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión");
-
-        Local local = localRepository.findById(idLocal).orElse(null);
-        if (local == null) return ResponseEntity.status(404).body("Local no encontrado");
-        if (!idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Ese local no es tuyo");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
+        Local local = auth.exigirAccesoLocal(sesion, idLocal);
 
         try {
             localRepository.delete(local);

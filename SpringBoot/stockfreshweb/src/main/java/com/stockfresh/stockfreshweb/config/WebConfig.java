@@ -22,7 +22,8 @@ public class WebConfig implements WebMvcConfigurer {
                 .excludePathPatterns(
                     "/api/locatarios/login",
                     "/api/locatarios/registro",
-                    "/api/cajas/login-caja"
+                    "/api/cajas/login-caja",
+                    "/api/auth/admin/login"
                 );
     }
 }

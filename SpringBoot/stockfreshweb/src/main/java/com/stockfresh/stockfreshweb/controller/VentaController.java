@@ -5,10 +5,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.*;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import com.stockfresh.stockfreshweb.model.*;
 import com.stockfresh.stockfreshweb.repository.*;
+import com.stockfresh.stockfreshweb.security.AutorizacionService;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
@@ -21,8 +23,9 @@ public class VentaController {
     private final ProductoRepository productoRepository;
     private final OperacionRepository operacionRepository;
     private final CajaCobroRepository cajaRepository;
-    private final LocalRepository localRepository;
     private final NotificacionRepository notificacionRepository;
+    private final SimpMessagingTemplate messagingTemplate;
+    private final AutorizacionService auth;
 
     public record ItemVentaRequest(Long idProducto, BigDecimal cantidad) {}
     public record VentaRequest(
@@ -37,26 +40,23 @@ public class VentaController {
                            ProductoRepository productoRepository,
                            OperacionRepository operacionRepository,
                            CajaCobroRepository cajaRepository,
-                           LocalRepository localRepository,
-                           NotificacionRepository notificacionRepository) {
+                           NotificacionRepository notificacionRepository,
+                           SimpMessagingTemplate messagingTemplate,
+                           AutorizacionService auth) {
         this.ventaRepository = ventaRepository;
         this.detalleRepository = detalleRepository;
         this.productoRepository = productoRepository;
         this.operacionRepository = operacionRepository;
         this.cajaRepository = cajaRepository;
-        this.localRepository = localRepository;
         this.notificacionRepository = notificacionRepository;
+        this.messagingTemplate = messagingTemplate;
+        this.auth = auth;
     }
 
     @GetMapping("/local/{idLocal}")
     public ResponseEntity<?> listarVentasPorLocal(@PathVariable Long idLocal, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión");
-
-        Local local = localRepository.findById(idLocal).orElse(null);
-        if (local == null || !idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Ese local no es tuyo");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
+        auth.exigirAccesoLocal(sesion, idLocal);
 
         List<CajaCobro> cajas = cajaRepository.findByIdLocal(idLocal);
         List<Map<String, Object>> resultado = new ArrayList<>();
@@ -98,23 +98,30 @@ public class VentaController {
     @PostMapping
     @Transactional
     public ResponseEntity<?> registrarVenta(@RequestBody VentaRequest datos, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión");
+        auth.exigirRol(sesion, AutorizacionService.ROL_CAJA, AutorizacionService.ROL_ADMIN);
 
-        if (datos.idLocal() == null || datos.items() == null || datos.items().isEmpty()) {
+        if (datos.items() == null || datos.items().isEmpty()) {
             return ResponseEntity.badRequest().body("Agrega al menos un producto a la venta");
         }
 
-        Local local = localRepository.findById(datos.idLocal()).orElse(null);
-        if (local == null || !idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Ese local no es tuyo");
-        }
+        Long idLocalEfectivo = auth.resolverIdLocal(sesion, datos.idLocal());
 
-        Operacion op = operacionRepository
-                .findFirstByIdLocalAndHoraCierreIsNullOrderByIdFichajeDesc(datos.idLocal())
-                .orElse(null);
-        if (op == null) {
-            return ResponseEntity.status(409).body("Debes aperturar la caja antes de registrar una venta");
+        Operacion op;
+        if (auth.esCaja(sesion)) {
+            Long idCajaSesion = (Long) sesion.getAttribute("idCajaCobro");
+            op = operacionRepository
+                    .findFirstByIdCajaAndHoraCierreIsNullOrderByIdFichajeDesc(idCajaSesion)
+                    .orElse(null);
+            if (op == null) {
+                return ResponseEntity.status(409).body("Debes aperturar tu caja antes de registrar una venta");
+            }
+        } else {
+            op = operacionRepository
+                    .findFirstByIdLocalAndHoraCierreIsNullOrderByIdFichajeDesc(idLocalEfectivo)
+                    .orElse(null);
+            if (op == null) {
+                return ResponseEntity.status(409).body("No hay una caja abierta en este local");
+            }
         }
 
         BigDecimal subtotal = BigDecimal.ZERO;
@@ -124,7 +131,7 @@ public class VentaController {
             if (item.cantidad() == null || item.cantidad().signum() <= 0) continue;
 
             Producto p = productoRepository.findById(item.idProducto()).orElse(null);
-            if (p == null || !p.getIdLocal().equals(datos.idLocal())) {
+            if (p == null || !p.getIdLocal().equals(idLocalEfectivo)) {
                 return ResponseEntity.status(404).body("Producto no válido");
             }
             if (p.getStock().compareTo(item.cantidad()) < 0) {
@@ -170,7 +177,6 @@ public class VentaController {
             detalleRepository.save(det);
         }
 
-        // Actualizar operación de caja abierta
         op.setNumTransaccion(op.getNumTransaccion() + 1);
         if (tipoPago == 1L) {
             op.setEfectivo(op.getEfectivo().add(total));
@@ -178,6 +184,8 @@ public class VentaController {
             op.setTransferencia(op.getTransferencia().add(total));
         }
         operacionRepository.save(op);
+
+        messagingTemplate.convertAndSend("/topic/local/" + idLocalEfectivo + "/productos", "PRODUCTOS_ACTUALIZADOS");
 
         return ResponseEntity.ok(Map.of(
             "mensaje", "Venta registrada con éxito",
@@ -191,8 +199,7 @@ public class VentaController {
     public ResponseEntity<?> modificarVenta(@PathVariable Long idVenta,
                                             @RequestBody VentaRequest datos,
                                             HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión");
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
 
         Venta venta = ventaRepository.findById(idVenta).orElse(null);
         if (venta == null) return ResponseEntity.status(404).body("Venta no encontrada");
@@ -200,12 +207,8 @@ public class VentaController {
         Operacion op = operacionRepository.findById(venta.getIdFichaje()).orElse(null);
         if (op == null) return ResponseEntity.status(404).body("Operación de caja no encontrada");
 
-        Local local = localRepository.findById(op.getIdLocal()).orElse(null);
-        if (local == null || !idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Sin permiso");
-        }
+        auth.exigirAccesoLocal(sesion, op.getIdLocal());
 
-        // 1. Devolver stock anterior y restar monto anterior de la operación
         List<DetalleVenta> anteriores = detalleRepository.findByIdVenta(idVenta);
         for (DetalleVenta ant : anteriores) {
             productoRepository.findById(ant.getIdProducto()).ifPresent(p -> {
@@ -221,7 +224,6 @@ public class VentaController {
             op.setTransferencia(op.getTransferencia().subtract(venta.getMontoTotal()));
         }
 
-        // 2. Aplicar nuevos productos y montos
         BigDecimal subtotal = BigDecimal.ZERO;
         List<DetalleVenta> nuevos = new ArrayList<>();
 
@@ -229,8 +231,8 @@ public class VentaController {
             if (item.cantidad() == null || item.cantidad().signum() <= 0) continue;
 
             Producto p = productoRepository.findById(item.idProducto()).orElse(null);
-            if (p == null || p.getStock().compareTo(item.cantidad()) < 0) {
-                throw new IllegalStateException("Stock insuficiente para modificar la venta");
+            if (p == null || !p.getIdLocal().equals(op.getIdLocal()) || p.getStock().compareTo(item.cantidad()) < 0) {
+                throw new IllegalStateException("Stock insuficiente o producto inválido para modificar la venta");
             }
 
             BigDecimal sub = p.getPrecio().multiply(item.cantidad());
@@ -273,14 +275,15 @@ public class VentaController {
         }
         operacionRepository.save(op);
 
+        messagingTemplate.convertAndSend("/topic/local/" + op.getIdLocal() + "/productos", "PRODUCTOS_ACTUALIZADOS");
+
         return ResponseEntity.ok(Map.of("mensaje", "Venta actualizada correctamente"));
     }
 
     @DeleteMapping("/{idVenta}")
     @Transactional
     public ResponseEntity<?> eliminarVenta(@PathVariable Long idVenta, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) return ResponseEntity.status(401).body("Inicia sesión");
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
 
         Venta venta = ventaRepository.findById(idVenta).orElse(null);
         if (venta == null) return ResponseEntity.status(404).body("Venta no encontrada");
@@ -288,12 +291,8 @@ public class VentaController {
         Operacion op = operacionRepository.findById(venta.getIdFichaje()).orElse(null);
         if (op == null) return ResponseEntity.status(404).body("Operación no encontrada");
 
-        Local local = localRepository.findById(op.getIdLocal()).orElse(null);
-        if (local == null || !idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Sin permiso");
-        }
+        auth.exigirAccesoLocal(sesion, op.getIdLocal());
 
-        // Devolver stock de cada producto vendido
         List<DetalleVenta> detalles = detalleRepository.findByIdVenta(idVenta);
         for (DetalleVenta d : detalles) {
             productoRepository.findById(d.getIdProducto()).ifPresent(p -> {
@@ -302,7 +301,6 @@ public class VentaController {
             });
         }
 
-        // Ajustar operación de caja si sigue abierta
         if (op.getHoraCierre() == null) {
             op.setNumTransaccion(Math.max(0, op.getNumTransaccion() - 1));
             if (venta.getIdTipoPago() == 1L) {
@@ -315,6 +313,8 @@ public class VentaController {
 
         detalleRepository.deleteByIdVenta(idVenta);
         ventaRepository.delete(venta);
+
+        messagingTemplate.convertAndSend("/topic/local/" + op.getIdLocal() + "/productos", "PRODUCTOS_ACTUALIZADOS");
 
         return ResponseEntity.ok(Map.of("mensaje", "Venta eliminada y stock restaurado"));
     }

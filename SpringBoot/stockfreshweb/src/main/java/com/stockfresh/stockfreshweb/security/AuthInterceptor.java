@@ -14,7 +14,6 @@ public class AuthInterceptor implements HandlerInterceptor {
     public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler)
             throws Exception {
 
-        // Las peticiones preflight de CORS (OPTIONS) no llevan sesión: dejarlas pasar
         if ("OPTIONS".equalsIgnoreCase(req.getMethod())) {
             return true;
         }
@@ -26,11 +25,13 @@ public class AuthInterceptor implements HandlerInterceptor {
         }
 
         String ruta = req.getRequestURI();
-        if (ruta.startsWith("/api/admin/") && !rol.equals("Administrador")) {
+        if (ruta.startsWith("/api/admin/") && !AutorizacionService.ROL_ADMIN.equals(rol)) {
             return rechazar(res, 403, "Tu rol no tiene permiso para esta sección");
         }
-        // El cajero no puede usar los endpoints de gestión del locatario
-        if (rol.equals("Caja") && ruta.startsWith("/api/locatarios/")) {
+        if (AutorizacionService.ROL_CAJA.equals(rol)
+            && (ruta.startsWith("/api/locatarios/")
+                || ruta.startsWith("/api/notificaciones/")
+                || ruta.startsWith("/api/proveedores"))) {
             return rechazar(res, 403, "Tu rol no tiene permiso para esta sección");
         }
 

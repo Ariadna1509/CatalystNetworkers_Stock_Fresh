@@ -4,10 +4,9 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import com.stockfresh.stockfreshweb.model.Local;
 import com.stockfresh.stockfreshweb.model.Notificacion;
-import com.stockfresh.stockfreshweb.repository.LocalRepository;
 import com.stockfresh.stockfreshweb.repository.NotificacionRepository;
+import com.stockfresh.stockfreshweb.security.AutorizacionService;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
@@ -16,48 +15,32 @@ import jakarta.servlet.http.HttpSession;
 public class NotificacionController {
 
     private final NotificacionRepository notificacionRepository;
-    private final LocalRepository localRepository;
+    private final AutorizacionService auth;
 
     public NotificacionController(NotificacionRepository notificacionRepository,
-                                  LocalRepository localRepository) {
+                                  AutorizacionService auth) {
         this.notificacionRepository = notificacionRepository;
-        this.localRepository = localRepository;
+        this.auth = auth;
     }
 
     @GetMapping("/local/{idLocal}")
     public ResponseEntity<?> listarPorLocal(@PathVariable Long idLocal, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) {
-            return ResponseEntity.status(401).body("Inicia sesión");
-        }
-
-        Local local = localRepository.findById(idLocal).orElse(null);
-        if (local == null) {
-            return ResponseEntity.status(404).body("Local no localizado");
-        }
-        if (!idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Ese local no es tuyo");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
+        auth.exigirAccesoLocal(sesion, idLocal);
 
         return ResponseEntity.ok(notificacionRepository.findByIdLocalOrderByFechaHoraDesc(idLocal));
     }
 
     @DeleteMapping("/lote")
     public ResponseEntity<?> eliminarSeleccionadas(@RequestBody List<Long> ids, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) {
-            return ResponseEntity.status(401).body("Inicia sesión");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
         if (ids == null || ids.isEmpty()) {
             return ResponseEntity.badRequest().body("Selecciona al menos una notificación");
         }
 
         List<Notificacion> encontradas = notificacionRepository.findAllById(ids);
         for (Notificacion n : encontradas) {
-            Local local = localRepository.findById(n.getIdLocal()).orElse(null);
-            if (local == null || !idSesion.toString().equals(local.getIdLocatario())) {
-                return ResponseEntity.status(403).body("No tienes permiso para eliminar estas notificaciones");
-            }
+            auth.exigirAccesoLocal(sesion, n.getIdLocal());
         }
 
         notificacionRepository.deleteAll(encontradas);

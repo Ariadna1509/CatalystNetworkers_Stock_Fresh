@@ -1,0 +1,283 @@
+/* =========================================================
+   Stock & Fresh - Mascota Canasta + Chat Locatario/Admin
+   ========================================================= */
+.asistente {
+    position: fixed;
+    right: 28px;
+    bottom: 78px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    z-index: 1200;
+    user-select: none;
+}
+
+.asistente-boton {
+    position: relative;
+    width: 146px;
+    height: 109px;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+    animation: flotarCanasta 3.4s ease-in-out infinite;
+}
+
+.asistente-boton:hover { transform: scale(1.06); }
+
+.mascota-escala {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 520px;
+    transform: scale(0.28);
+    transform-origin: top left;
+}
+
+.canasta-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+}
+
+@keyframes flotarCanasta {
+    0%, 100% { margin-bottom: 0; }
+    50%      { margin-bottom: 6px; }
+}
+
+.globo-texto {
+    position: relative;
+    background: #ffffff;
+    color: #333;
+    padding: 10px 16px;
+    border-radius: 18px 18px 4px 18px;
+    border: 2.5px solid #4A3C31;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.35;
+    max-width: 260px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+    cursor: pointer;
+}
+
+.globo-texto::after {
+    content: '';
+    position: absolute;
+    bottom: -10px;
+    right: 62px;
+    border-width: 10px 9px 0;
+    border-style: solid;
+    border-color: #4A3C31 transparent;
+}
+
+.canasta-badge {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: #d9534f;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 800;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    z-index: 20;
+}
+
+/* Cara de la canasta */
+.cara-canasta {
+    position: absolute;
+    top: 74%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 90px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.ojos-fila {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.ojo {
+    width: 28px;
+    height: 30px;
+    background-color: #ffffff;
+    border-radius: 50%;
+    position: relative;
+    overflow: hidden;
+}
+
+.pupil {
+    position: absolute;
+    width: 15px;
+    height: 16px;
+    background-color: #1f1712;
+    border-radius: 50%;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+}
+
+.mejillas {
+    width: 125%;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 1px;
+}
+
+.mejilla {
+    width: 18px;
+    height: 8px;
+    background-color: #f38678;
+    border-radius: 50%;
+    opacity: 0.75;
+}
+
+.boca {
+    width: 14px;
+    height: 6px;
+    border-bottom: 2.5px solid #2b1810;
+    border-radius: 0 0 12px 12px;
+    margin-top: -2px;
+}
+
+/* Ventana de Chat desplegable */
+.chat-canasta-ventana {
+    width: 340px;
+    max-width: calc(100vw - 36px);
+    background: #ffffff;
+    border: 2.5px solid #8CBF3F;
+    border-radius: 20px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: text;
+}
+
+.chat-canasta-header {
+    background: #8CBF3F;
+    color: #ffffff;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 14.5px;
+}
+
+.chat-canasta-cerrar {
+    background: rgba(255, 255, 255, 0.22);
+    border: none;
+    color: #fff;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.chat-admin-selector {
+    padding: 8px 12px;
+    background: #f6faee;
+    border-bottom: 1px solid #dce8c8;
+}
+
+.chat-admin-selector select {
+    width: 100%;
+    padding: 6px 10px;
+    border: 1.5px solid #8CBF3F;
+    border-radius: 8px;
+    font-size: 13px;
+    background: #fff;
+}
+
+.chat-canasta-mensajes {
+    height: 260px;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #fffdf7;
+}
+
+.chat-msg {
+    max-width: 82%;
+    padding: 9px 13px;
+    border-radius: 14px;
+    font-size: 13.5px;
+    line-height: 1.4;
+    word-wrap: break-word;
+}
+
+.chat-msg.propio {
+    align-self: flex-end;
+    background: #8CBF3F;
+    color: #ffffff;
+    border-bottom-right-radius: 4px;
+}
+
+.chat-msg.ajeno {
+    align-self: flex-start;
+    background: #ffffff;
+    color: #2b2b2b;
+    border: 1.5px solid #e3e8d5;
+    border-bottom-left-radius: 4px;
+}
+
+.chat-msg-meta {
+    display: block;
+    font-size: 10.5px;
+    opacity: 0.78;
+    margin-top: 3px;
+}
+
+.chat-canasta-form {
+    display: flex;
+    gap: 8px;
+    padding: 10px;
+    background: #ffffff;
+    border-top: 1px solid #eee;
+}
+
+.chat-canasta-form input {
+    flex: 1;
+    padding: 9px 12px;
+    border: 1.5px solid #d5dec5;
+    border-radius: 999px;
+    font-size: 13.5px;
+    outline: none;
+}
+
+.chat-canasta-form input:focus {
+    border-color: #8CBF3F;
+}
+
+.chat-canasta-form button {
+    background: #d9534f;
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    padding: 0 16px;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.chat-canasta-form button:hover {
+    background: #c0433f;
+}

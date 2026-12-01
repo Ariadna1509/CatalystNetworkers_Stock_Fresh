@@ -19,7 +19,6 @@
             `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`; //Modificamos el CSS (por defaoult las pupilas ya estan centradas: transform: translate(-50%, -50%);)
             //solo cambiamos los valores de x & y 
     }); */
-
 let figureAbort = null;
 
 function inicializarFigura() {
@@ -117,12 +116,18 @@ function inicializarFigura() {
     radiosRol.forEach((radio) => {
         radio.addEventListener('change', (e) => {
             if (id) {
-                id.placeholder = e.target.value === 'empleado'
-                    ? 'Usuario de Caja (ej. caja_local_1)'
-                    : 'ID de Locatario';
+                if (e.target.value === 'empleado') {
+                    id.placeholder = 'Usuario de Caja (ej. caja_local_1)';
+                } else if (e.target.value === 'admin') {
+                    id.placeholder = 'Usuario de Administrador';
+                } else {
+                    id.placeholder = 'ID de Locatario';
+                }
                 id.value = '';
             }
             if (password) password.value = '';
+            const alertaError = document.querySelector('#error-caja-alert');
+            if (alertaError) alertaError.style.display = 'none';
             actualizar();
         });
     });
@@ -136,12 +141,19 @@ function inicializarFigura() {
             const passwordClean = password.value;
             const radioSeleccionado = document.querySelector('input[name="rolLogin"]:checked');
             const rolSeleccionado = radioSeleccionado ? radioSeleccionado.value : 'locatario';
+            const alertaError = document.querySelector('#error-caja-alert');
+            if (alertaError) alertaError.style.display = 'none';
 
-            const esEmpleado = (rolSeleccionado === 'empleado');
-            const urlEndpoint = API + (esEmpleado ? '/api/cajas/login-caja' : '/api/locatarios/login');
-            const payload = esEmpleado
-                ? { usuario: idClean, contrasena: passwordClean }
-                : { idLocatario: idClean, contrasena: passwordClean };
+            let urlEndpoint = API + '/api/locatarios/login';
+            let payload = { idLocatario: idClean, contrasena: passwordClean };
+
+            if (rolSeleccionado === 'empleado') {
+                urlEndpoint = API + '/api/cajas/login-caja';
+                payload = { usuario: idClean, contrasena: passwordClean };
+            } else if (rolSeleccionado === 'admin') {
+                urlEndpoint = API + '/api/auth/admin/login';
+                payload = { usuario: idClean, contrasena: passwordClean };
+            }
 
             try {
                 const respuesta = await fetch(urlEndpoint, {
@@ -155,27 +167,40 @@ function inicializarFigura() {
                     reaccionar('ok', ['salta', 'feliz'], 1600);
                     const data = await respuesta.json();
 
-                    if (esEmpleado) {
-                        // Se conecta de inmediato (sin esperar) para no perder la aprobación
+                    if (rolSeleccionado === 'empleado') {
                         form.style.display = 'none';
                         const waitingCard = document.querySelector('#waiting-caja-card');
                         if (waitingCard) waitingCard.style.display = 'block';
                         conectarWebSocketCaja(data.idCajaCobro);
+                    } else if (rolSeleccionado === 'admin') {
+                        setTimeout(async () => {
+                            if (typeof verificarSesion === 'function') await verificarSesion();
+                            if (typeof cargarDashBoard === 'function') cargarDashBoard();
+                        }, 500);
                     } else {
-                        setTimeout(() => {
-                            localStorage.setItem('idLocatario', data.idLocatario);
-                            // Conectar el WebSocket del locatario justo después del login
+                        setTimeout(async () => {
                             if (typeof iniciarEscuchaLocatario === 'function') {
                                 iniciarEscuchaLocatario(data.idLocatario);
                             }
-                            if (typeof actualizarNav === 'function') actualizarNav(true);
+                            if (typeof verificarSesion === 'function') await verificarSesion();
                             if (typeof cargarDashBoard === 'function') cargarDashBoard();
                         }, 500);
                     }
                 } else if (respuesta.status === 401) {
                     reaccionar('error', ['sacudir', 'tiste'], 1200);
+                    const msg = await respuesta.text();
+                    if (alertaError && msg) {
+                        alertaError.textContent = msg;
+                        alertaError.style.display = 'block';
+                    }
                 } else if (respuesta.status === 429) {
-                    alert(await respuesta.text());
+                    const msg = await respuesta.text();
+                    if (alertaError) {
+                        alertaError.textContent = msg;
+                        alertaError.style.display = 'block';
+                    } else {
+                        alert(msg);
+                    }
                 } else {
                     alert('Error del servidor (' + respuesta.status + ').');
                 }
@@ -210,12 +235,15 @@ function inicializarFigura() {
 }
 
 // ---------------------------------------------------------------------
-// WebSocket de la terminal de caja: espera la autorización del locatario
+// WebSocket permanente de la terminal de caja:
+// escucha APROBADA, RECHAZADA y BOTADA (cierre forzado por locatario)
 // ---------------------------------------------------------------------
 let stompCaja = null;
 let timerReconexionCaja = null;
+let idCajaEscuchando = null;
 
 function desconectarWebSocketCaja() {
+    idCajaEscuchando = null;
     clearTimeout(timerReconexionCaja);
     try {
         if (stompCaja && stompCaja.connected) stompCaja.disconnect();
@@ -224,17 +252,22 @@ function desconectarWebSocketCaja() {
 }
 
 function conectarWebSocketCaja(idCaja) {
+    if (!idCaja) return;
+    if (idCajaEscuchando === idCaja && stompCaja && stompCaja.connected) return;
+
     const API = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : 'http://localhost:8080';
     desconectarWebSocketCaja();
+    idCajaEscuchando = idCaja;
 
-    let resuelto = false;
+    let aprobada = false;
+    let expulsada = false;
 
-    function alAprobar() {
-        if (resuelto) return;
-        resuelto = true;
-        desconectarWebSocketCaja();
+    async function alAprobar() {
+        if (aprobada) return;
+        aprobada = true;
+        // NO desconectamos el socket: queda escuchando por si el locatario cierra esta caja
         alert('¡Caja autorizada por el locatario!');
-        if (typeof actualizarNav === 'function') actualizarNav(true);
+        if (typeof verificarSesion === 'function') await verificarSesion();
         if (typeof cargarAperturaCaja === 'function') {
             cargarAperturaCaja();
         } else {
@@ -243,8 +276,8 @@ function conectarWebSocketCaja(idCaja) {
     }
 
     function alRechazar() {
-        if (resuelto) return;
-        resuelto = true;
+        if (expulsada) return;
+        expulsada = true;
         desconectarWebSocketCaja();
         alert('El locatario rechazó la solicitud de la caja.');
         const form = document.querySelector('#form');
@@ -253,14 +286,33 @@ function conectarWebSocketCaja(idCaja) {
         if (form) form.style.display = '';
     }
 
-    // El estado en BD es la fuente de verdad: cubre los mensajes que llegaron antes de suscribirse
+    async function alBotar() {
+        if (expulsada) return;
+        expulsada = true;
+        desconectarWebSocketCaja();
+        alert('⚠️ El locatario ha cerrado esta caja y has sido desconectado de tu puesto.');
+        try {
+            await fetch(`${API}/api/cajas/logout-caja`, { method: 'POST', credentials: 'include' });
+        } catch (e) { /* ignorar */ }
+        if (typeof actualizarNav === 'function') actualizarNav(false, null);
+        if (typeof cargarMain === 'function') cargarMain();
+        else window.location.href = 'index.html';
+    }
+
     async function consultarEstado() {
         try {
             const r = await fetch(`${API}/api/cajas/estado/${idCaja}`, { credentials: 'include' });
+            if (r.status === 401 || r.status === 403) {
+                alBotar();
+                return;
+            }
             if (!r.ok) return;
             const data = await r.json();
             if (data.estado === 'CONECTADA') alAprobar();
-            else if (data.estado === 'DESCONECTADA') alRechazar();
+            else if (data.estado === 'DESCONECTADA') {
+                if (aprobada) alBotar();
+                else alRechazar();
+            }
         } catch (e) {
             console.error('Error consultando estado de la caja:', e);
         }
@@ -275,11 +327,11 @@ function conectarWebSocketCaja(idCaja) {
         cliente.subscribe('/topic/caja/' + idCaja + '/estado', function (response) {
             if (response.body === 'APROBADA') alAprobar();
             else if (response.body === 'RECHAZADA') alRechazar();
+            else if (response.body === 'BOTADA') alBotar();
         });
         consultarEstado();
     }, function () {
-        // Conexión caída: reintentar mientras siga esperando
-        if (!resuelto) {
+        if (!expulsada && idCajaEscuchando === idCaja) {
             timerReconexionCaja = setTimeout(() => conectarWebSocketCaja(idCaja), 3000);
         }
     });

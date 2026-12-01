@@ -4,23 +4,24 @@ import java.math.BigDecimal;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
-import com.stockfresh.stockfreshweb.model.Local;
 import com.stockfresh.stockfreshweb.model.Notificacion;
 import com.stockfresh.stockfreshweb.model.Producto;
-import com.stockfresh.stockfreshweb.repository.LocalRepository;
 import com.stockfresh.stockfreshweb.repository.NotificacionRepository;
 import com.stockfresh.stockfreshweb.repository.ProductoRepository;
+import com.stockfresh.stockfreshweb.security.AutorizacionService;
 import jakarta.servlet.http.HttpSession;
 
 @RestController
 @CrossOrigin(origins = {"http://localhost:5500", "http://127.0.0.1:5500"}, allowCredentials = "true")
 @RequestMapping("/api/productos")
-public class ProductoController { 
+public class ProductoController {
 
     private final ProductoRepository productoRepository;
-    private final LocalRepository localRepository;
     private final NotificacionRepository notificacionRepository;
+    private final SimpMessagingTemplate messagingTemplate;
+    private final AutorizacionService auth;
 
     public record RegistroProductoRequest(
         Long idLocal,
@@ -40,20 +41,19 @@ public class ProductoController {
     ) {}
 
     public ProductoController(ProductoRepository productoRepository,
-                              LocalRepository localRepository,
-                              NotificacionRepository notificacionRepository) {
+                              NotificacionRepository notificacionRepository,
+                              SimpMessagingTemplate messagingTemplate,
+                              AutorizacionService auth) {
         this.productoRepository = productoRepository;
-        this.localRepository = localRepository;
         this.notificacionRepository = notificacionRepository;
+        this.messagingTemplate = messagingTemplate;
+        this.auth = auth;
     }
 
     @PostMapping("/registroProductoNuevo")
     public ResponseEntity<?> registrarProductoNuevo(@RequestBody RegistroProductoRequest datos,
                                                     HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) {
-            return ResponseEntity.status(401).body("Inicia sesión");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
 
         if (datos.idLocal() == null || datos.idCategoria() == null
             || vacio(datos.nombre()) || datos.precio() == null
@@ -65,13 +65,7 @@ public class ProductoController {
             return ResponseEntity.badRequest().body("Precio o stock inválido");
         }
 
-        Local local = localRepository.findById(datos.idLocal()).orElse(null);
-        if (local == null) {
-            return ResponseEntity.status(404).body("Local no localizado");
-        }
-        if (!idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Ese local no es tuyo");
-        }
+        auth.exigirAccesoLocal(sesion, datos.idLocal());
 
         String nombreLimpio = datos.nombre().trim();
         if (productoRepository.existsByIdLocalAndNombre(datos.idLocal(), nombreLimpio)) {
@@ -80,7 +74,7 @@ public class ProductoController {
 
         Producto nuevo = new Producto();
         nuevo.setIdLocal(datos.idLocal());
-        nuevo.setIdCategoria(datos.idCategoria()); 
+        nuevo.setIdCategoria(datos.idCategoria());
         nuevo.setNombre(nombreLimpio);
         nuevo.setPrecio(datos.precio());
         nuevo.setStock(datos.stock());
@@ -89,6 +83,7 @@ public class ProductoController {
         try {
             productoRepository.save(nuevo);
             verificarStockBajo(nuevo);
+            notificarCatalogoLocal(nuevo.getIdLocal());
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.status(409).body("No se pudo guardar el producto");
         }
@@ -96,43 +91,30 @@ public class ProductoController {
         return ResponseEntity.ok(Map.of("mensaje", "Registro exitoso"));
     }
 
+    /** Solo lectura: permitido para Locatario, Administrador y Caja (para vender). */
     @GetMapping("/local/{idLocal}")
     public ResponseEntity<?> listarPorLocal(@PathVariable Long idLocal, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) {
-            return ResponseEntity.status(401).body("Inicia sesión");
-        }
-
-        Local local = localRepository.findById(idLocal).orElse(null);
-        if (local == null) {
-            return ResponseEntity.status(404).body("Local no localizado");
-        }
-        if (!idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("Ese local no es tuyo");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN, AutorizacionService.ROL_CAJA);
+        auth.exigirAccesoLocal(sesion, idLocal);
 
         return ResponseEntity.ok(productoRepository.findByIdLocal(idLocal));
     }
 
     @DeleteMapping("/{idProducto}")
     public ResponseEntity<?> eliminarProducto(@PathVariable Long idProducto, HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) {
-            return ResponseEntity.status(401).body("Inicia sesión");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
 
         Producto producto = productoRepository.findById(idProducto).orElse(null);
         if (producto == null) {
             return ResponseEntity.status(404).body("Producto no encontrado");
         }
 
-        Local local = localRepository.findById(producto.getIdLocal()).orElse(null);
-        if (local == null || !idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("No tienes permiso para eliminar este producto");
-        }
+        Long idLocal = producto.getIdLocal();
+        auth.exigirAccesoLocal(sesion, idLocal);
 
         try {
             productoRepository.delete(producto);
+            notificarCatalogoLocal(idLocal);
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.status(409).body("No se puede eliminar: el producto ya tiene movimientos registrados");
         }
@@ -144,10 +126,7 @@ public class ProductoController {
     public ResponseEntity<?> editarProducto(@PathVariable Long idProducto,
                                             @RequestBody EditarProductoRequest datos,
                                             HttpSession sesion) {
-        Object idSesion = sesion.getAttribute("idLocatario");
-        if (idSesion == null) {
-            return ResponseEntity.status(401).body("Inicia sesión");
-        }
+        auth.exigirRol(sesion, AutorizacionService.ROL_LOCATARIO, AutorizacionService.ROL_ADMIN);
 
         if (datos.idCategoria() == null || vacio(datos.nombre())
             || datos.precio() == null || datos.stock() == null) {
@@ -163,10 +142,7 @@ public class ProductoController {
             return ResponseEntity.status(404).body("Producto no encontrado");
         }
 
-        Local local = localRepository.findById(producto.getIdLocal()).orElse(null);
-        if (local == null || !idSesion.toString().equals(local.getIdLocatario())) {
-            return ResponseEntity.status(403).body("No tienes permiso para editar este producto");
-        }
+        auth.exigirAccesoLocal(sesion, producto.getIdLocal());
 
         String nombreLimpio = datos.nombre().trim();
         if (!producto.getNombre().equalsIgnoreCase(nombreLimpio)
@@ -185,11 +161,18 @@ public class ProductoController {
         try {
             productoRepository.save(producto);
             verificarStockBajo(producto);
+            notificarCatalogoLocal(producto.getIdLocal());
         } catch (DataIntegrityViolationException e) {
             return ResponseEntity.status(409).body("No se pudieron guardar los cambios");
         }
 
         return ResponseEntity.ok(Map.of("mensaje", "Producto actualizado"));
+    }
+
+    private void notificarCatalogoLocal(Long idLocal) {
+        if (idLocal != null) {
+            messagingTemplate.convertAndSend("/topic/local/" + idLocal + "/productos", "PRODUCTOS_ACTUALIZADOS");
+        }
     }
 
     private void verificarStockBajo(Producto p) {

@@ -5,11 +5,10 @@
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <!-- WebSockets (SockJS y STOMP) -->
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.5.0/sockjs.min.js"></script>
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
         <script src="socketLocatario.js"></script>
+        <script src="chatCanasta.js"></script>
 
         <!--CSS's-->
         <link rel="stylesheet" href="css.css"/>
@@ -25,15 +24,14 @@
         <link rel="stylesheet" href="eliminarProductoCss.css"/>
         <link rel="stylesheet" href="consultarProductoEstilo.css"/>
         <link rel="stylesheet" href="ventasEstilos.css"/>
+        <link rel="stylesheet" href="canastaChat.css"/>
 
         <!--JavaScript's-->
         <script defer src="config.js"></script>
         <script defer src="registro_locatario.js"></script>
-        <!--<script defer src="cargarMain.js?v=002"></script>-->
         <script defer src="cargarMain.js"></script>
         <script defer src="scriptInicioSesionV2.js"></script>
         <script defer src="resgistro_local.js"></script>
-        <script defer src="cargarPerfilLoc.js"></script>
         <script defer src="ventasi.js"></script>
         <script defer src="cajai.js"></script> 
         <script defer src="inventarioi.js"></script>
@@ -64,6 +62,7 @@
                     </div>
                     <button id="button-login-dom" class="iniciosesion" onclick="cargarLogin()">INICIAR SESION</button>
                     <button id="button-home-dom" class="iniciosesion" onclick="irHome()">HOME</button>
+                    <button id="button-logout-dom" class="iniciosesion" style="display:none;" onclick="cerrarSesionGlobal()">CERRAR SESION</button>
                     <span class="cart">$ 0.00</span>
                 </div>
             </div>
@@ -79,14 +78,6 @@
         </header>
 
         <main class="principal">
-            <!--
-            <img src="naranja.png" alt="Naranja" class="fruta fruta-naranja">
-            <img src="manzana.png" alt="Manzana" class="fruta fruta-manzana">
-            <img src="pera_pro.png" alt="Pera" class="fruta fruta-pera">
-            <img src="zanahoria_pro.png" alt="Zanahoria" class="fruta fruta-zanahoria">
-            <img src="aguacatepro.png" alt="Aguacate" class="fruta fruta-aguacate">
-            <img src="arandanos.png" alt="Arándanos" class="fruta fruta-arandanos">
-            -->
             <div class="main-content">
                 <h1>Bienvenido a <br><span>Stock & Fresh!</span></h1>
                 <p>Stock & Fresh te ayuda a administrar las ventas y el inventario de tu negocio; registrar los créditos de tus clientes; y analizar el rendimiento diario con estadísticas claras.</p>
@@ -102,6 +93,95 @@
                 </div>
             </div>
         </main>
+
+        <!-- MASCOTA CANASTA + CHAT EN VIVO LOCATARIO <-> ADMINISTRADOR -->
+        <div class="asistente" id="canastaMascota" style="display: none;">
+            <div class="chat-canasta-ventana" id="chatCanastaVentana" style="display: none;">
+                <div class="chat-canasta-header">
+                    <span id="chatCanastaTitulo">Chat con Administrador</span>
+                    <button type="button" class="chat-canasta-cerrar" id="btnCerrarChatCanasta" title="Cerrar chat">×</button>
+                </div>
+                <div class="chat-admin-selector" id="chatAdminSelector" style="display: none;">
+                    <select id="selectLocatarioChat">
+                        <option value="">Sin conversaciones activas</option>
+                    </select>
+                </div>
+                <div class="chat-canasta-mensajes" id="chatCanastaMensajes"></div>
+                <form class="chat-canasta-form" id="formChatCanasta">
+                    <input type="text" id="inputChatCanasta" placeholder="Escribe un mensaje..." autocomplete="off">
+                    <button type="submit">Enviar</button>
+                </form>
+            </div>
+
+            <div class="globo-texto" id="globoCanasta">¿Necesitas ayuda? ¡Chatea con el Admin!</div>
+
+            <div class="asistente-boton" id="botonCanasta" role="button" tabindex="0"
+                 title="Haz clic para abrir el chat" aria-label="Asistente Canasta: abrir chat">
+                <span class="canasta-badge" id="canastaBadge" style="display: none;">0</span>
+                <div class="mascota-escala">
+                    <div class="bob">
+                        <svg class="canasta-svg" viewBox="0 0 320 240" xmlns="http://www.w3.org/2000/svg">
+                            <defs>
+                                <filter id="sombra" x="-10%" y="-10%" width="120%" height="120%">
+                                    <feDropShadow dx="0" dy="6" stdDeviation="5" flood-opacity="0.12"/>
+                                </filter>
+                            </defs>
+                            <g filter="url(#sombra)">
+                                <path d="M52 118 C52 26, 268 26, 268 118" fill="none" stroke="#b57c4a" stroke-width="16" stroke-linecap="round"/>
+                                <path d="M52 118 C52 26, 268 26, 268 118" fill="none" stroke="#d89e68" stroke-width="11" stroke-linecap="round"/>
+                                <g transform="translate(178, 56)">
+                                    <path d="M22 6 C28 6 30 14 30 20 C30 26 42 30 42 44 C42 55 32 60 22 60 C12 60 2 55 2 44 C2 30 14 26 14 20 C14 14 16 6 22 6 Z" fill="#9bc83a" stroke="#4A3C31" stroke-width="2.5"/>
+                                    <path d="M22 6 Q22 2 25 0" fill="none" stroke="#4A3C31" stroke-width="2.5" stroke-linecap="round"/>
+                                    <path d="M24 4 C29 -1 36 0 38 4 C33 7 27 6 24 4 Z" fill="#4f9a3f" stroke="#4A3C31" stroke-width="1.5"/>
+                                    <ellipse cx="14" cy="40" rx="3" ry="5" fill="#c4df76" transform="rotate(-15 14 40)"/>
+                                </g>
+                                <g transform="translate(220, 80)">
+                                    <path d="M25 12 C18 4 3 10 5 28 C6 43 16 51 22 48 C24 47 26 47 28 48 C34 51 44 43 45 28 C47 10 32 4 25 12 Z" fill="#eb3b30" stroke="#4A3C31" stroke-width="2.5"/>
+                                    <path d="M25 12 Q23 6 27 2" fill="none" stroke="#4A3C31" stroke-width="2.5" stroke-linecap="round"/>
+                                    <path d="M27 7 C32 1 40 2 43 6 C38 10 31 10 27 7 Z" fill="#5baa3c" stroke="#4A3C31" stroke-width="1.5"/>
+                                    <ellipse cx="13" cy="24" rx="3" ry="6" fill="#f58076" transform="rotate(-20 13 24)"/>
+                                </g>
+                                <g transform="translate(110, 58)">
+                                    <circle cx="48" cy="48" r="41" fill="#f59a2e" stroke="#4A3C31" stroke-width="2.5"/>
+                                    <path d="M48 7 Q46 2 51 -1" fill="none" stroke="#4A3C31" stroke-width="2.5" stroke-linecap="round"/>
+                                    <path d="M51 4 C58 -3 69 -3 74 1 C68 9 57 10 51 4 Z" fill="#5baa3c" stroke="#4A3C31" stroke-width="1.5"/>
+                                    <ellipse cx="26" cy="32" rx="7" ry="14" fill="#fbbf5e" transform="rotate(-25 26 32)"/>
+                                </g>
+                                <g transform="translate(44, 78) rotate(18 45 25)">
+                                    <path d="M3 3 A38 41 0 0 0 91 3 Z" fill="#4f9a3f" stroke="#4A3C31" stroke-width="2.5" stroke-linejoin="round"/>
+                                    <path d="M6 3 A35 38 0 0 0 88 3 Z" fill="#eaf7d9"/>
+                                    <path d="M9 3 A32 35 0 0 0 85 3 Z" fill="#ef5a4f"/>
+                                    <g fill="#2a1a1a">
+                                        <ellipse cx="22" cy="16" rx="2" ry="3" transform="rotate(-15 22 16)"/>
+                                        <ellipse cx="38" cy="26" rx="2" ry="3"/>
+                                        <ellipse cx="56" cy="25" rx="2" ry="3" transform="rotate(10 56 25)"/>
+                                        <ellipse cx="70" cy="15" rx="2" ry="3" transform="rotate(20 70 15)"/>
+                                        <ellipse cx="47" cy="12" rx="1.8" ry="2.8"/>
+                                    </g>
+                                </g>
+                                <path d="M44 124 L276 124 C274 182, 248 214, 198 216 L122 216 C72 214, 46 182, 44 124 Z" fill="#d59b65" stroke="#4A3C31" stroke-width="2.5" stroke-linejoin="round"/>
+                                <polygon points="95,124 225,124 160,158" fill="#f1c40f" stroke="#4A3C31" stroke-width="2.5" stroke-linejoin="round"/>
+                                <polygon points="108,124 212,124 160,150" fill="#e05353"/>
+                                <polygon points="121,124 199,124 160,143" fill="#439a46"/>
+                                <polygon points="134,124 186,124 160,136" fill="#0d52b3"/>
+                                <rect x="34" y="114" width="252" height="16" rx="8" fill="#e0ab76" stroke="#4A3C31" stroke-width="2.5"/>
+                            </g>
+                        </svg>
+                    </div>
+                    <div class="cara-canasta">
+                        <div class="ojos-fila">
+                            <div class="ojo"><div class="pupil"></div></div>
+                            <div class="ojo"><div class="pupil"></div></div>
+                        </div>
+                        <div class="mejillas">
+                            <div class="mejilla"></div>
+                            <div class="mejilla"></div>
+                        </div>
+                        <div class="boca"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <footer class="site-footer">
             <div class="footer-links">

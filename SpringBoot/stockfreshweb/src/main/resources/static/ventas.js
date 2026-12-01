@@ -2,9 +2,18 @@
     const API = (typeof API_BASE !== 'undefined' && API_BASE) ? API_BASE : 'http://localhost:8080';
     const NOMBRES_PAGO = { 1: 'Efectivo', 2: 'Tarjeta', 3: 'Transferencia' };
     let ventaEnEdicion = null;
+    let stompProductos = null;
+
+    function desconectarSocketProductos() {
+        try {
+            if (stompProductos && stompProductos.connected) stompProductos.disconnect();
+        } catch (e) { /* ignorar */ }
+        stompProductos = null;
+    }
 
     function regresarMenuVentas() {
-        const navVentas = document.querySelector('.header-nav a[href*="venta" i], .header-nav a[data-vista*="venta" i]');
+        desconectarSocketProductos();
+        const navVentas = document.querySelector('.header-nav a[href*="venta" i], .header-nav a[data-vista*="venta" i], #ventasInfo');
         if (navVentas) {
             navVentas.click();
         } else {
@@ -12,20 +21,18 @@
         }
     }
 
-    async function obtenerIdLocal() {
-        const r = await fetch(API + '/api/locatarios/perfil', { credentials: 'include' });
+    async function obtenerContextoVenta() {
+        const r = await fetch(API + '/api/cajas/contexto', { credentials: 'include' });
         if (r.status === 401) {
             alert('Tu sesión expiró, inicia sesión de nuevo.');
             return null;
         }
         if (!r.ok) return null;
-        const data = await r.json();
-        const locales = data.local || [];
-        return locales.length ? locales[0].idLocal : null;
+        return await r.json();
     }
 
     // =========================================================
-    // 1. REGISTRAR VENTA
+    // 1. REGISTRAR VENTA (con actualización en tiempo real)
     // =========================================================
     async function initRegistrarVenta() {
         const grid = document.querySelector('#gridProductosVenta');
@@ -42,31 +49,11 @@
         const selectCaja = document.querySelector('#ventaCajaTurno');
 
         let productos = [];
-        const carrito = new Map(); // idProducto -> cantidad
+        const carrito = new Map();
 
-        const idLocal = await obtenerIdLocal();
-        if (!idLocal) return;
-
-        // Verificar caja abierta y cargar productos
-        const [rActiva, rProd] = await Promise.all([
-            fetch(`${API}/api/cajas/activa/${idLocal}`, { credentials: 'include' }),
-            fetch(`${API}/api/productos/local/${idLocal}`, { credentials: 'include' })
-        ]);
-
-        if (rActiva.ok) {
-            const act = await rActiva.json();
-            if (act.abierta === false || !act.idFichaje) {
-                selectCaja.innerHTML = '<option value="">⚠️ Caja cerrada (abre caja primero)</option>';
-                btnVender.disabled = true;
-            } else {
-                selectCaja.innerHTML = `<option value="${act.idFichaje}" selected>Caja #${act.idCaja} - Turno #${act.idTurno} (Abierta)</option>`;
-            }
-        }
-
-        if (rProd.ok) {
-            productos = await rProd.json();
-            renderGrid(productos);
-        }
+        const ctx = await obtenerContextoVenta();
+        if (!ctx || !ctx.idLocal) return;
+        const idLocal = ctx.idLocal;
 
         function renderGrid(lista) {
             if (!lista.length) {
@@ -108,6 +95,54 @@
             inputTotal.value = '$ ' + total.toFixed(2);
             inputCambio.value = '$ ' + cambio.toFixed(2);
             return total;
+        }
+
+        async function recargarProductosEnVivo() {
+            try {
+                const rProd = await fetch(`${API}/api/productos/local/${idLocal}`, { credentials: 'include' });
+                if (!rProd.ok) return;
+                productos = await rProd.json();
+                // Ajustar carrito si algún producto fue eliminado o redujo stock
+                carrito.forEach((cant, idProd) => {
+                    const p = productos.find((item) => item.idProducto === idProd);
+                    if (!p || Number(p.stock) <= 0) carrito.delete(idProd);
+                    else if (cant > Number(p.stock)) carrito.set(idProd, Number(p.stock));
+                });
+                const q = inputBuscar.value.trim().toLowerCase();
+                renderGrid(q ? productos.filter((p) => p.nombre.toLowerCase().includes(q)) : productos);
+                recalcularTotales();
+            } catch (e) {
+                console.error('Error sincronizando productos en vivo:', e);
+            }
+        }
+
+        const [rActiva] = await Promise.all([
+            fetch(`${API}/api/cajas/activa/${idLocal}`, { credentials: 'include' }),
+            recargarProductosEnVivo()
+        ]);
+
+        if (rActiva.ok) {
+            const act = await rActiva.json();
+            if (act.abierta === false || !act.idFichaje) {
+                selectCaja.innerHTML = '<option value="">⚠️ Caja cerrada (abre caja primero)</option>';
+                btnVender.disabled = true;
+            } else {
+                selectCaja.innerHTML = `<option value="${act.idFichaje}" selected>Caja #${act.idCaja} - Turno #${act.idTurno} (Abierta)</option>`;
+            }
+        }
+
+        // Suscripción WebSocket: si el locatario agrega o edita productos, aparecen al instante en Caja
+        desconectarSocketProductos();
+        if (typeof SockJS !== 'undefined' && typeof Stomp !== 'undefined') {
+            const socket = new SockJS(API + '/ws-endpoint');
+            const c = Stomp.over(socket);
+            c.debug = null;
+            stompProductos = c;
+            c.connect({}, function () {
+                c.subscribe('/topic/local/' + idLocal + '/productos', function () {
+                    recargarProductosEnVivo();
+                });
+            });
         }
 
         grid.addEventListener('click', (e) => {
@@ -205,10 +240,10 @@
         target.dataset.init = '1';
 
         const esModificar = Boolean(contMod);
-        const idLocal = await obtenerIdLocal();
-        if (!idLocal) return;
+        const ctx = await obtenerContextoVenta();
+        if (!ctx || !ctx.idLocal) return;
 
-        const r = await fetch(`${API}/api/ventas/local/${idLocal}`, { credentials: 'include' });
+        const r = await fetch(`${API}/api/ventas/local/${ctx.idLocal}`, { credentials: 'include' });
         if (!r.ok) return;
         const ventas = await r.json();
 
@@ -248,18 +283,15 @@
                 const btn = e.target.closest('.btn-editar-icon');
                 if (!btn) return;
                 ventaEnEdicion = ventas.find((item) => item.idVenta === Number(btn.dataset.id));
-                // Carga la vista ModificarVenta.html usando tu cargador o fallback
                 if (typeof cargarVista === 'function') {
                     cargarVista('ModificarVenta.html');
-                } else {
-                    alert('Abre ModificarVenta.html para editar el folio #' + btn.dataset.id);
                 }
             });
         }
     }
 
     // =========================================================
-    // 3. MODIFICAR VENTA (FORMULARIO DE EDICIÓN)
+    // 3. MODIFICAR VENTA
     // =========================================================
     async function initEditarVenta() {
         const grid = document.querySelector('#gridProductosEditarVenta');
@@ -287,7 +319,10 @@
         const radioPago = document.querySelector(`input[name="pagoEditVenta"][value="${ventaEnEdicion.idTipoPago}"]`);
         if (radioPago) radioPago.checked = true;
 
-        const idLocal = await obtenerIdLocal();
+        const ctx = await obtenerContextoVenta();
+        if (!ctx || !ctx.idLocal) return;
+        const idLocal = ctx.idLocal;
+
         const rProd = await fetch(`${API}/api/productos/local/${idLocal}`, { credentials: 'include' });
         const productos = rProd.ok ? await rProd.json() : [];
 
@@ -401,12 +436,12 @@
         btnEliminar.dataset.init = '1';
 
         let idSeleccionado = null;
-        const idLocal = await obtenerIdLocal();
-        if (!idLocal) return;
+        const ctx = await obtenerContextoVenta();
+        if (!ctx || !ctx.idLocal) return;
 
         async function cargar() {
             idSeleccionado = null;
-            const r = await fetch(`${API}/api/ventas/local/${idLocal}`, { credentials: 'include' });
+            const r = await fetch(`${API}/api/ventas/local/${ctx.idLocal}`, { credentials: 'include' });
             if (!r.ok) return;
             const ventas = await r.json();
 
@@ -471,6 +506,9 @@
     }
 
     function observarVistasVentas() {
+        if (!document.querySelector('#gridProductosVenta') && stompProductos) {
+            desconectarSocketProductos();
+        }
         initRegistrarVenta();
         initListasVentas();
         initEditarVenta();
